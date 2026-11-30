@@ -1,7 +1,9 @@
 package salestaxcalculator.example.bcsalestax.ui.components
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -22,7 +24,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.bcsalestax.R
 import kotlinx.coroutines.launch
-import salestaxcalculator.example.bcsalestax.data.Item
 import salestaxcalculator.example.bcsalestax.ui.screens.SalesTaxViewModel
 
 @Composable
@@ -42,13 +43,7 @@ fun AddtoListButton(
             .clip(CircleShape),
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            if (isValid) {
-                val newItem = Item(
-                    id = viewModel.itemIndex,
-                    priceIncludingTax = viewModel.priceInput.value.toDouble(),
-                    tax = viewModel.taxInput.value.toDouble()
-                )
-                viewModel.addItem(newItem)
+            if (isValid && viewModel.addCurrentItemToList()) {
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
                         withDismissAction = true,
@@ -61,7 +56,7 @@ fun AddtoListButton(
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
                         withDismissAction = true,
-                        message = "Invalid Input. Please enter a valid price and tax",
+                        message = "Enter a valid price and tax rate or region first",
                         duration = SnackbarDuration.Short
                     )
                 }
@@ -69,6 +64,7 @@ fun AddtoListButton(
         }
     ) {
         Icon(Icons.Filled.Add, contentDescription = "Add Item")
+        Spacer(modifier = Modifier.width(6.dp))
         Text(stringResource(R.string.add_to_list))
     }
 }

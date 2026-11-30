@@ -1,123 +1,93 @@
 package com.example.bcsalestax
 
-import org.junit.Assert
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import salestaxcalculator.example.bcsalestax.data.provinces
+import salestaxcalculator.example.bcsalestax.data.usStates
 import salestaxcalculator.example.bcsalestax.ui.screens.BudgetViewModel
 import salestaxcalculator.example.bcsalestax.ui.screens.SalesTaxViewModel
 
-/**
- * Example local unit test, which will execute on the development machine (host).
- *
- * See [testing documentation](http://d.android.com/tools/testing).
- */
 class ViewmodelLogic {
 
     private val salesViewModel = SalesTaxViewModel()
     private val budgetViewModel = BudgetViewModel()
 
     @Test
-    fun `calculateAmounts sets correct tax and total amounts`() {
-        salesViewModel.priceInput.value = "100"
-        salesViewModel.taxInput.value = "10"
-        salesViewModel.calculateAmounts()
+    fun `onPriceChanged and onTaxInputChanged set correct tax and total amounts`() {
+        salesViewModel.onPriceChanged("100")
+        salesViewModel.onTaxInputChanged("10")
 
-        assertEquals(10.00, salesViewModel.taxAmount.value, 0.001)
-        assertEquals(110.00, salesViewModel.totalAmount.value, 0.001)
+        val state = salesViewModel.uiState.value
+        assertEquals(10.00, state.taxAmount, 0.001)
+        assertEquals(110.00, state.totalAmount, 0.001)
     }
 
     @Test
-    fun `calculateAmounts sets 0 as default value for tax and total amounts if inputs are invalid`() {
-        salesViewModel.priceInput.value = "invalid"
-        salesViewModel.taxInput.value = "invalid"
-        salesViewModel.calculateAmounts()
+    fun `invalid inputs default to zero for tax and total amounts`() {
+        salesViewModel.onPriceChanged("invalid")
+        salesViewModel.onTaxInputChanged("invalid")
 
-        assertEquals(0.00, salesViewModel.taxAmount.value, 0.001)
-        assertEquals(0.00, salesViewModel.totalAmount.value, 0.001)
+        val state = salesViewModel.uiState.value
+        assertEquals(0.00, state.taxAmount, 0.001)
+        assertEquals(0.00, state.totalAmount, 0.001)
     }
 
     @Test
-    fun salesViewModel() {
-        val budget = 100.0
-        val taxRate = 10.0
+    fun `changing price recalculates selected province automatically`() {
+        val bc = provinces.first { it.name == "British Columbia" }
+        salesViewModel.onOptionSelected("🇨🇦 Canada")
+        salesViewModel.onProvinceSelected(bc)
+        salesViewModel.onPriceChanged("100")
 
-        val result = salestaxcalculator.example.bcsalestax.domain.TaxCalculator.calculateMaxItemAmount(budget, taxRate)
+        var state = salesViewModel.uiState.value
+        assertEquals(5.0, state.gstAmount, 0.001)
+        assertEquals(7.0, state.pstAmount, 0.001)
+        assertEquals(112.0, state.provTotalAmount, 0.001)
 
-        assertEquals(90.9090909090909, result, 0.01)
+        salesViewModel.onPriceChanged("200")
+        state = salesViewModel.uiState.value
+        assertEquals(10.0, state.gstAmount, 0.001)
+        assertEquals(14.0, state.pstAmount, 0.001)
+        assertEquals(224.0, state.provTotalAmount, 0.001)
     }
 
     @Test
-    fun testCalculateMaxItemTax() {
-        val maxItemAmount = 90.0
-        val taxRate = 10.0
+    fun `canAddToList is false for empty inputs and true for valid USA state`() {
+        assertFalse(salesViewModel.uiState.value.canAddToList)
 
-        val result = salestaxcalculator.example.bcsalestax.domain.TaxCalculator.calculateMaxItemTax(maxItemAmount, taxRate)
+        val cali = usStates.first { it.name == "California" }
+        salesViewModel.onOptionSelected("🇺🇸 USA")
+        salesViewModel.onStateSelected(cali)
+        salesViewModel.onPriceChanged("100")
 
-        assertEquals(9.0, result, 0.001)
+        assertTrue(salesViewModel.uiState.value.canAddToList)
+        assertTrue(salesViewModel.addCurrentItemToList())
+        assertEquals(1, salesViewModel.uiState.value.itemList.size)
+        assertEquals(107.25, salesViewModel.uiState.value.itemList.first().totalWithTax, 0.001)
     }
 
     @Test
-    fun calculateAmounts_withInvalidPrice_usesDefaultValue() {
+    fun `budgetViewModel calculates provincial budget accurately`() {
+        val bc = provinces.first { it.name == "British Columbia" } // 12% combined
+        budgetViewModel.onOptionSelected("🇨🇦 Canada")
+        budgetViewModel.onProvinceSelected(bc)
+        budgetViewModel.onBudgetChanged("112")
 
-        // Given
-        salesViewModel.priceInput.value = "invalid"
-        salesViewModel.taxInput.value = "15.0"
-
-        // When
-        salesViewModel.calculateAmounts()
-
-        // Then
-        assertEquals(0.0, salesViewModel.taxAmount.value, 0.0001)
-        assertEquals(0.0, salesViewModel.totalAmount.value, 0.0001)
-
+        val state = budgetViewModel.uiState.value
+        assertEquals(100.0, state.provMaxBudgetWithoutTax, 0.001)
+        assertEquals(5.0, state.gstAmount, 0.001)
+        assertEquals(7.0, state.pstAmount, 0.001)
     }
 
     @Test
-    fun validateInput_withEmptyValues_returnsFalse() {
+    fun `budgetViewModel calculates custom budget accurately`() {
+        budgetViewModel.onBudgetChanged("110")
+        budgetViewModel.onTaxInputChanged("10")
 
-        // Given
-        salesViewModel.priceInput.value = ""
-        salesViewModel.taxInput.value = ""
-
-        // When
-        val result = salesViewModel.validateInput()
-
-        // Then
-        Assert.assertFalse(result)
-
-    }
-
-    @Test
-    fun calculateAmounts_withValidInputs_calculatesCorrectly() {
-
-        // Given
-        salesViewModel.priceInput.value = "100.0"
-        salesViewModel.taxInput.value = "10.0"
-
-        // When
-        salesViewModel.calculateAmounts()
-
-        // Then
-        val delta = 0.01
-        assertEquals(10.0, salesViewModel.taxAmount.value, delta)
-        assertEquals(110.0, salesViewModel.totalAmount.value, delta)
-
-    }
-
-    @Test
-    fun calculateAmounts_withZeroPrice_returnsZero() {
-
-        // Given
-        salesViewModel.priceInput.value = "0.0"
-        salesViewModel.taxInput.value = "15.0"
-
-        // When
-        salesViewModel.calculateAmounts()
-
-        // Then
-        val delta = 0.01
-        assertEquals(0.0, salesViewModel.taxAmount.value, delta)
-        assertEquals(0.0, salesViewModel.totalAmount.value, delta)
-
+        val state = budgetViewModel.uiState.value
+        assertEquals(100.0, state.maxItemPrice, 0.001)
+        assertEquals(10.0, state.maxTaxAmount, 0.001)
     }
 }

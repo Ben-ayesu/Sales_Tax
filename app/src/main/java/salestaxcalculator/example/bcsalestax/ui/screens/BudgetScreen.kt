@@ -3,9 +3,7 @@ package salestaxcalculator.example.bcsalestax.ui.screens
 import ChipsRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -13,14 +11,18 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.bcsalestax.R
-import salestaxcalculator.example.bcsalestax.data.usStates
+import salestaxcalculator.example.bcsalestax.data.Province
+import salestaxcalculator.example.bcsalestax.data.USState
 import salestaxcalculator.example.bcsalestax.data.provinces
+import salestaxcalculator.example.bcsalestax.data.usStates
 import salestaxcalculator.example.bcsalestax.ui.components.CustomTaxResultsView
 import salestaxcalculator.example.bcsalestax.ui.components.ProvincialResultsView
 import salestaxcalculator.example.bcsalestax.ui.components.SearchableExpandedDropDownMenu
@@ -28,131 +30,120 @@ import salestaxcalculator.example.bcsalestax.ui.components.TextField
 
 @Composable
 fun BudgetScreen(viewModel: BudgetViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
+            .padding(bottom = 16.dp)
     ) {
-        //Item Price Text Field
-        TopScreenSection(viewModel = viewModel)
-        TaxCalculationSection(viewModel = viewModel)
-    }
-}
+        TextField(
+            modifier = Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp, bottom = 8.dp),
+            value = uiState.budgetInput,
+            label = stringResource(R.string.enter_your_budget),
+            leadingIcon = "$",
+            onValueChange = viewModel::onBudgetChanged
+        )
+        ChipsRow(
+            chips = viewModel.radioOptions,
+            selectedChip = uiState.selectedOption,
+            onChipSelected = viewModel::onOptionSelected
+        )
 
-@Composable
-fun TaxCalculationSection(viewModel: BudgetViewModel) {
-    // If one of the chip rows is selected, Displays the appropriate fields and results view
-    when (viewModel.selectedOptionState.value) {
-        stringResource(R.string.custom_tax) -> CustomTaxSection(viewModel = viewModel)
-        stringResource(R.string.canada) -> CanadaTaxSection(viewModel = viewModel)
-        stringResource(R.string.usa) -> USATaxSection(viewModel = viewModel)
-    }
-}
-
-@Composable
-fun TopScreenSection(viewModel: BudgetViewModel) {
-    //Item price text field
-    TextField(
-        modifier = Modifier.padding(top = 70.dp, start = 16.dp, end = 16.dp, bottom = 8.dp),
-        value = viewModel.budgetInput.value,
-        label = stringResource(R.string.enter_your_budget),
-        leadingIcon = "$",
-        onValueChange = { value ->
-            viewModel.budgetInput.value = value
-            viewModel.calculateBudget()
+        when (uiState.selectedOption) {
+            stringResource(R.string.custom_tax) -> BudgetCustomSection(
+                uiState = uiState,
+                onTaxChanged = viewModel::onTaxInputChanged
+            )
+            stringResource(R.string.canada) -> BudgetCanadaSection(
+                uiState = uiState,
+                onProvinceSelected = viewModel::onProvinceSelected
+            )
+            stringResource(R.string.usa) -> BudgetUSASection(
+                uiState = uiState,
+                onStateSelected = viewModel::onStateSelected
+            )
         }
-    )
-    ChipsRow(
-        chips = viewModel.radioOptions,
-        selectedChip = viewModel.selectedOptionState.value,
-        onChipSelected = viewModel.onOptionSelected
-    )
+    }
 }
 
 @Composable
-fun CustomTaxSection(viewModel: BudgetViewModel) {
-    // Input for custom tax rate
+private fun BudgetCustomSection(
+    uiState: BudgetUiState,
+    onTaxChanged: (String) -> Unit
+) {
     TextField(
-        modifier = Modifier.padding(
-            top = 4.dp,
-            start = 16.dp,
-            end = 16.dp,
-            bottom = 4.dp
-        ),
-        value = viewModel.taxInput.value,
+        modifier = Modifier.padding(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 8.dp),
+        value = uiState.taxInput,
         label = stringResource(R.string.enter_tax_rate),
         leadingIcon = "%",
-        onValueChange = { value ->
-            viewModel.taxInput.value = value
-            viewModel.calculateBudget()
-        }
+        onValueChange = onTaxChanged
     )
     CustomTaxResultsView(
-        taxAmount = viewModel.maxTaxAmount.doubleValue,
-        totalAmount = viewModel.maxItemPrice.doubleValue,
-        itemAmount = viewModel.budgetInput.value.toDoubleOrNull() ?: 0.00,
-        taxRate = viewModel.taxInput.value.toDoubleOrNull() ?: 0.00.toDouble(),
-        modifier = Modifier
-            .padding(16.dp)
+        taxAmount = uiState.maxTaxAmount,
+        totalAmount = uiState.maxItemPrice,
+        itemAmount = uiState.budgetInput.toDoubleOrNull() ?: 0.0,
+        taxRate = uiState.taxInput.toDoubleOrNull() ?: 0.0,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        isBudgetMode = true
     )
 }
 
 @Composable
-fun CanadaTaxSection(viewModel: BudgetViewModel) {
-    // Drop down for Canada taxes
+private fun BudgetCanadaSection(
+    uiState: BudgetUiState,
+    onProvinceSelected: (Province) -> Unit
+) {
     SearchableExpandedDropDownMenu(
         listOfItems = provinces,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp),
-        onDropDownItemSelected = { province ->
-            viewModel.calculateProvincialBudget(province)
-        },
-        placeholder = stringResource(R.string.select_province),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        onDropDownItemSelected = onProvinceSelected,
+        placeholder = uiState.selectedProvince?.name ?: stringResource(R.string.select_province),
         openedIcon = Icons.Outlined.ArrowDropDown,
         closedIcon = Icons.Outlined.KeyboardArrowUp,
         dropdownItem = { province ->
-            Text(text = province.name)
+            Text(text = "${province.name} (${province.totalTaxRate}%)")
         },
     )
     ProvincialResultsView(
-        pst = viewModel.pstAmount.doubleValue,
-        gst = viewModel.gstAmount.doubleValue,
-        hst = viewModel.hstAmount.doubleValue,
-        amount = viewModel.budgetInput.value.toDoubleOrNull() ?: 0.00,
-        totalAmount = viewModel.provMaxBudgetWithoutTax.doubleValue,
-        modifier = Modifier
-            .padding(16.dp)
+        pst = uiState.pstAmount,
+        gst = uiState.gstAmount,
+        hst = uiState.hstAmount,
+        amount = uiState.budgetInput.toDoubleOrNull() ?: 0.0,
+        totalAmount = uiState.provMaxBudgetWithoutTax,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        isBudgetMode = true
     )
 }
 
 @Composable
-fun USATaxSection(viewModel: BudgetViewModel) {
-    // Drop down for USA taxes
+private fun BudgetUSASection(
+    uiState: BudgetUiState,
+    onStateSelected: (USState) -> Unit
+) {
     SearchableExpandedDropDownMenu(
         listOfItems = usStates,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(8.dp),
-        onDropDownItemSelected = { state ->
-            viewModel.calculateStateTaxes(state)
-        },
-        placeholder = stringResource(R.string.select_state),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        onDropDownItemSelected = onStateSelected,
+        placeholder = uiState.selectedState?.name ?: stringResource(R.string.select_state),
         openedIcon = Icons.Outlined.ArrowDropDown,
         closedIcon = Icons.Outlined.KeyboardArrowUp,
         dropdownItem = { state ->
-            Text(text = state.name)
+            Text(text = "${state.name} (${state.taxRate}%)")
         },
     )
     CustomTaxResultsView(
-        taxAmount = viewModel.statesTaxAmount.doubleValue,
-        totalAmount = viewModel.statesTotalAmountWithoutTax.doubleValue,
-        itemAmount = viewModel.budgetInput.value.toDoubleOrNull() ?: 0.00,
-        taxRate = viewModel.taxRate.doubleValue,
-        modifier = Modifier
-            .padding(16.dp)
+        taxAmount = uiState.statesTaxAmount,
+        totalAmount = uiState.statesTotalAmountWithoutTax,
+        itemAmount = uiState.budgetInput.toDoubleOrNull() ?: 0.0,
+        taxRate = uiState.stateTaxRate,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        isBudgetMode = true
     )
 }
 

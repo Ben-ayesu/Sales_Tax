@@ -1,73 +1,83 @@
 package salestaxcalculator.example.bcsalestax.ui.screens
 
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import salestaxcalculator.example.bcsalestax.data.Province
 import salestaxcalculator.example.bcsalestax.data.USState
 import salestaxcalculator.example.bcsalestax.domain.TaxCalculator
 
+data class BudgetUiState(
+    val budgetInput: String = "",
+    val taxInput: String = "",
+    val selectedOption: String = "🌎 Custom Tax",
+    val selectedProvince: Province? = null,
+    val selectedState: USState? = null,
+    val maxItemPrice: Double = 0.0,
+    val maxTaxAmount: Double = 0.0,
+    val gstAmount: Double = 0.0,
+    val pstAmount: Double = 0.0,
+    val hstAmount: Double = 0.0,
+    val provMaxBudgetWithoutTax: Double = 0.0,
+    val stateTaxRate: Double = 0.0,
+    val statesTaxAmount: Double = 0.0,
+    val statesTotalAmountWithoutTax: Double = 0.0
+)
+
 class BudgetViewModel : ViewModel() {
 
-    // Input values
-    val budgetInput = mutableStateOf("")
-    val taxInput = mutableStateOf("")
-
-    // Calculated results
-    val maxItemPrice = mutableDoubleStateOf(0.0)
-    val taxRate = mutableDoubleStateOf(0.00)
-    val maxTaxAmount = mutableDoubleStateOf(0.0)
-
-    // provincial tax calculation and view
-    val pstAmount = mutableDoubleStateOf(0.00)
-    val gstAmount = mutableDoubleStateOf(0.00)
-    val hstAmount = mutableDoubleStateOf(0.00)
-    val provMaxBudgetWithoutTax = mutableDoubleStateOf(0.0)
-
-    // state tax
-    val statesTaxAmount = mutableDoubleStateOf(0.0)
-    val statesTotalAmountWithoutTax = mutableDoubleStateOf(0.0)
-
-    // List for the radio button options
     val radioOptions = listOf("🌎 Custom Tax", "🇨🇦 Canada", "🇺🇸 USA")
 
-    // initial selected option
-    var selectedOptions = radioOptions.first()
-    val selectedOptionState = mutableStateOf(selectedOptions)
+    private val _uiState = MutableStateFlow(BudgetUiState())
+    val uiState: StateFlow<BudgetUiState> = _uiState.asStateFlow()
 
-    val onOptionSelected: (String) -> Unit = { selectedOption ->
-        selectedOptionState.value = selectedOption
-        when (selectedOption) {
-            "🌎 Custom Tax" -> taxRate.doubleValue
-            "🇨🇦 Canada" -> taxRate.doubleValue
-            "🇺🇸 USA" -> taxRate.doubleValue
+    fun onBudgetChanged(value: String) {
+        _uiState.update { recalculate(it.copy(budgetInput = value)) }
+    }
+
+    fun onTaxInputChanged(value: String) {
+        _uiState.update { recalculate(it.copy(taxInput = value)) }
+    }
+
+    fun onOptionSelected(option: String) {
+        _uiState.update { recalculate(it.copy(selectedOption = option)) }
+    }
+
+    fun onProvinceSelected(province: Province) {
+        _uiState.update { recalculate(it.copy(selectedProvince = province)) }
+    }
+
+    fun onStateSelected(state: USState) {
+        _uiState.update { recalculate(it.copy(selectedState = state)) }
+    }
+
+    private fun recalculate(state: BudgetUiState): BudgetUiState {
+        val budget = state.budgetInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val customTax = state.taxInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+
+        val maxItem = TaxCalculator.calculateMaxItemAmount(budget, customTax)
+        val maxTax = TaxCalculator.calculateMaxItemTax(maxItem, customTax)
+
+        val provResult = state.selectedProvince?.let {
+            TaxCalculator.calculateProvincialBudget(budget, it)
         }
-    }
 
-    fun calculateBudget() {
-        val budget = budgetInput.value.toDoubleOrNull() ?: 0.0
-        val tax = taxInput.value.toDoubleOrNull() ?: 0.0
-        maxItemPrice.doubleValue = TaxCalculator.calculateMaxItemAmount(budget, tax)
-        maxTaxAmount.doubleValue = TaxCalculator.calculateMaxItemTax(maxItemPrice.doubleValue, tax)
-    }
+        val stateResult = state.selectedState?.let {
+            TaxCalculator.calculateStateBudget(budget, it)
+        }
 
-    fun calculateProvincialBudget(province: Province) {
-        val amount = budgetInput.value.toDoubleOrNull() ?: 0.00
-        gstAmount.doubleValue = maxItemPrice.doubleValue * (province.gst / 100.0)
-        pstAmount.doubleValue = maxItemPrice.doubleValue * (province.pst / 100.0)
-        hstAmount.doubleValue = maxItemPrice.doubleValue * (province.hst / 100.0)
-        provMaxBudgetWithoutTax.doubleValue =
-            (amount) - (pstAmount.doubleValue + gstAmount.doubleValue + hstAmount.doubleValue)
-    }
-
-    fun calculateStateTaxes(state: USState) {
-        val budget = budgetInput.value.toDoubleOrNull() ?: 0.00
-        taxRate.doubleValue = state.taxRate
-
-        val maxItemPriceVal = TaxCalculator.calculateMaxItemAmount(budget, state.taxRate)
-        val taxAmountVal = TaxCalculator.calculateMaxItemTax(maxItemPriceVal, state.taxRate)
-
-        statesTaxAmount.doubleValue = taxAmountVal
-        statesTotalAmountWithoutTax.doubleValue = maxItemPriceVal
+        return state.copy(
+            maxItemPrice = maxItem,
+            maxTaxAmount = maxTax,
+            gstAmount = provResult?.gstAmount ?: 0.0,
+            pstAmount = provResult?.pstAmount ?: 0.0,
+            hstAmount = provResult?.hstAmount ?: 0.0,
+            provMaxBudgetWithoutTax = provResult?.maxItemAmount ?: 0.0,
+            stateTaxRate = stateResult?.taxRate ?: 0.0,
+            statesTaxAmount = stateResult?.taxAmount ?: 0.0,
+            statesTotalAmountWithoutTax = stateResult?.maxItemAmount ?: 0.0
+        )
     }
 }
