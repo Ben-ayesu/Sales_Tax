@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -31,6 +33,7 @@ fun AddtoListButton(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
+    val haptic = LocalHapticFeedback.current
 
     Button(
         modifier = Modifier
@@ -38,6 +41,7 @@ fun AddtoListButton(
             .padding(horizontal = 16.dp)
             .clip(CircleShape),
         onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             if (isValid) {
                 val newItem = Item(
                     id = viewModel.itemIndex,

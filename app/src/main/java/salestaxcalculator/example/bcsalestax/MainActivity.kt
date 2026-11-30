@@ -10,7 +10,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -18,7 +17,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import salestaxcalculator.example.bcsalestax.ui.components.*
-import salestaxcalculator.example.bcsalestax.ui.navigation.Screens
+import salestaxcalculator.example.bcsalestax.ui.navigation.BudgetRoute
+import salestaxcalculator.example.bcsalestax.ui.navigation.SalesRoute
 import salestaxcalculator.example.bcsalestax.ui.screens.BudgetScreen
 import salestaxcalculator.example.bcsalestax.ui.screens.BudgetViewModel
 import salestaxcalculator.example.bcsalestax.ui.screens.SalesTaxScreen
@@ -28,7 +28,6 @@ import salestaxcalculator.example.bcsalestax.ui.theme.AppTheme
 @ExperimentalMaterial3Api
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 class MainActivity : ComponentActivity() {
-    // System bars
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
@@ -54,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     NavHost(
                         navController = navController,
-                        startDestination = Screens.Sales.navRoute,
+                        startDestination = SalesRoute,
                         enterTransition = {
                             slideIntoContainer(
                                 AnimatedContentTransitionScope.SlideDirection.Left,
@@ -68,13 +67,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     ) {
-                        composable(Screens.Sales.navRoute) {
+                        composable<SalesRoute> {
                             SalesTaxScreen(
                                 salesTaxViewModel,
                                 snackbarHostState,
                             )
                         }
-                        composable(Screens.Budget.navRoute) { BudgetScreen(budgetViewModel) }
+                        composable<BudgetRoute> { BudgetScreen(budgetViewModel) }
                     }
                 }
             }

@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import salestaxcalculator.example.bcsalestax.data.Item
 import salestaxcalculator.example.bcsalestax.data.Province
 import salestaxcalculator.example.bcsalestax.data.USState
+import salestaxcalculator.example.bcsalestax.domain.TaxCalculator
 
 class SalesTaxViewModel : ViewModel() {
     // Enter Item Price and Tax Rate
@@ -37,7 +38,6 @@ class SalesTaxViewModel : ViewModel() {
 
     val handleOptionSelected: (String) -> Unit = { selectedOption ->
         selectedOptionState.value = selectedOption
-        // Update tax rate based on selected option
         when (selectedOption) {
             "🌎 Custom Tax" -> taxRate.doubleValue
             "🇨🇦 Canada" -> taxRate.doubleValue
@@ -51,62 +51,43 @@ class SalesTaxViewModel : ViewModel() {
     fun calculateAmounts() {
         val amount = priceInput.value.toDoubleOrNull() ?: 0.00
         val tax = taxInput.value.toDoubleOrNull() ?: 0.00
-        taxAmount.doubleValue = calculateTotalTax(amount, tax)
-        totalAmount.doubleValue = calculateTotalAmount(amount, taxAmount.doubleValue)
+        taxAmount.doubleValue = TaxCalculator.calculateTotalTax(amount, tax)
+        totalAmount.doubleValue = TaxCalculator.calculateTotalAmount(amount, taxAmount.doubleValue)
     }
 
     fun calculateProvincialTaxes(province: Province) {
         val amount = priceInput.value.toDoubleOrNull() ?: 0.00
-        gstAmount.doubleValue = amount * (province.gst / 100.0)
-        pstAmount.doubleValue = amount * (province.pst / 100.0)
-        hstAmount.doubleValue = amount * (province.hst / 100.0)
-        provTotalAmount.doubleValue = amount + gstAmount.doubleValue + pstAmount.doubleValue + hstAmount.doubleValue
+        val result = TaxCalculator.calculateProvincialTaxes(amount, province)
+        gstAmount.doubleValue = result.gstAmount
+        pstAmount.doubleValue = result.pstAmount
+        hstAmount.doubleValue = result.hstAmount
+        provTotalAmount.doubleValue = result.totalAmount
     }
 
     fun calculateStateTaxes(state: USState) {
         val amount = priceInput.value.toDoubleOrNull() ?: 0.00
-        taxRate.doubleValue = state.taxRate
-        statesTaxAmount.doubleValue = amount * (state.taxRate / 100.0)
-        statesTotalAmount.doubleValue = amount + statesTaxAmount.doubleValue
-    }
-
-    private fun calculateTotalTax(
-        amount: Double,
-        taxRate: Double
-    ): Double {
-        return taxRate / 100 * amount
-    }
-
-    private fun calculateTotalAmount(
-        amount: Double,
-        taxAmount: Double
-    ): Double {
-        return amount + taxAmount
+        val result = TaxCalculator.calculateStateTaxes(amount, state)
+        taxRate.doubleValue = result.taxRate
+        statesTaxAmount.doubleValue = result.taxAmount
+        statesTotalAmount.doubleValue = result.totalAmount
     }
 
     // List of items
     var itemList = mutableStateListOf<Item>()
     var itemIndex = 1
 
-    // Function for validating if user has fields full or tax rate is not between 0-100 before adding item
     fun validateInput(): Boolean {
-        // Check if price or tax input is blank
         if (priceInput.value.isBlank() || taxInput.value.isBlank()) {
             return false
         }
-
-        // Checks if price is positive
         val price = priceInput.value.toDoubleOrNull()
         if (price == null || price <= 0) {
             return false
         }
-
-        // Validate tax rate is within 0-100
         val taxRate = taxInput.value.toDoubleOrNull()
         return !(taxRate == null || taxRate < 0 || taxRate > 100)
     }
 
-    // Function for adding an item to a list
     fun addItem(item: Item) {
         item.id = itemIndex
         if (validateInput()) {
@@ -115,11 +96,8 @@ class SalesTaxViewModel : ViewModel() {
         }
     }
 
-    // Function for removing an item from a list
     fun deleteItem(item: Item) {
         itemList.remove(item)
-
-        // Handle empty list case
         if (itemList.isEmpty()) {
             itemIndex = 0
         }

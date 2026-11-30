@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import salestaxcalculator.example.bcsalestax.data.Province
 import salestaxcalculator.example.bcsalestax.data.USState
+import salestaxcalculator.example.bcsalestax.domain.TaxCalculator
 
 class BudgetViewModel : ViewModel() {
 
@@ -36,7 +37,6 @@ class BudgetViewModel : ViewModel() {
 
     val onOptionSelected: (String) -> Unit = { selectedOption ->
         selectedOptionState.value = selectedOption
-        // Update tax rate based on selected option
         when (selectedOption) {
             "🌎 Custom Tax" -> taxRate.doubleValue
             "🇨🇦 Canada" -> taxRate.doubleValue
@@ -47,17 +47,8 @@ class BudgetViewModel : ViewModel() {
     fun calculateBudget() {
         val budget = budgetInput.value.toDoubleOrNull() ?: 0.0
         val tax = taxInput.value.toDoubleOrNull() ?: 0.0
-        maxItemPrice.doubleValue = calculateMaxItemAmount(budget, tax)
-        maxTaxAmount.doubleValue = calculateMaxItemTax(maxItemPrice.doubleValue, tax)
-    }
-
-    fun calculateMaxItemAmount(budget: Double, taxRate: Double): Double {
-        val taxMultiplier = 1 + (taxRate / 100.0)
-        return budget / taxMultiplier
-    }
-
-    fun calculateMaxItemTax(maxItemAmount: Double, taxRate: Double): Double {
-        return maxItemAmount * (taxRate / 100.0)
+        maxItemPrice.doubleValue = TaxCalculator.calculateMaxItemAmount(budget, tax)
+        maxTaxAmount.doubleValue = TaxCalculator.calculateMaxItemTax(maxItemPrice.doubleValue, tax)
     }
 
     fun calculateProvincialBudget(province: Province) {
@@ -67,18 +58,16 @@ class BudgetViewModel : ViewModel() {
         hstAmount.doubleValue = maxItemPrice.doubleValue * (province.hst / 100.0)
         provMaxBudgetWithoutTax.doubleValue =
             (amount) - (pstAmount.doubleValue + gstAmount.doubleValue + hstAmount.doubleValue)
-        println("gst: ${gstAmount.doubleValue}, item: ${provMaxBudgetWithoutTax.doubleValue}")
     }
 
     fun calculateStateTaxes(state: USState) {
         val budget = budgetInput.value.toDoubleOrNull() ?: 0.00
         taxRate.doubleValue = state.taxRate
 
-        val maxItemPrice = calculateMaxItemAmount(budget, state.taxRate)
-        val taxAmount = calculateMaxItemTax(maxItemPrice, state.taxRate)
+        val maxItemPriceVal = TaxCalculator.calculateMaxItemAmount(budget, state.taxRate)
+        val taxAmountVal = TaxCalculator.calculateMaxItemTax(maxItemPriceVal, state.taxRate)
 
-        statesTaxAmount.doubleValue = taxAmount
-        statesTotalAmountWithoutTax.doubleValue =
-            maxItemPrice
+        statesTaxAmount.doubleValue = taxAmountVal
+        statesTotalAmountWithoutTax.doubleValue = maxItemPriceVal
     }
 }

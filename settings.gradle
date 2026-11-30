@@ -12,5 +12,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "BC Sales Tax"
+rootProject.name = "BCSalesTax"
 include ':app'
+include ':shared'
+include ':desktop'

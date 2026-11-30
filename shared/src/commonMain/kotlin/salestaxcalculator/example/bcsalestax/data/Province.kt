@@ -4,7 +4,7 @@ data class Province(
     val name: String,
     val pst: Double,
     val hst: Double,
-    val gst: Double = if (hst == 0.0) 5.0 else 0.0 // GST is included in HST
+    val gst: Double = if (hst == 0.0) 5.0 else 0.0
 ) {
     override fun toString() = name
 }

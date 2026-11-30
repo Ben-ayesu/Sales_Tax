@@ -28,23 +28,19 @@ fun CustomTaxResultsView(
     taxRate: Double?,
     modifier: Modifier = Modifier
 ) {
-
-    // ToDo: Add copy and paste to results view
     ElevatedCard(
-        modifier
-            .fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(),
         colors = CardDefaults.cardColors(),
     ) {
         Column(
-            modifier = Modifier
-                .padding(8.dp),
+            modifier = Modifier.padding(8.dp),
             verticalArrangement = Arrangement.SpaceEvenly
         ) {
-            Text(text = "Results:", style = MaterialTheme.typography.headlineSmall)
+            Text(text = stringResource(R.string.results), style = MaterialTheme.typography.headlineSmall)
             ResultRow(stringResource(R.string.item_amount), itemAmount)
             // Tax Rate
-            Row( modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     text = stringResource(id = R.string.tax_rate),
                     fontSize = 18.sp,
@@ -72,14 +68,12 @@ fun ProvincialResultsView(
     modifier: Modifier = Modifier
 ) {
     ElevatedCard(
-        modifier
-            .fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(),
         colors = CardDefaults.cardColors(),
         content = {
             Column(
-                modifier = Modifier
-                    .padding(8.dp),
+                modifier = Modifier.padding(8.dp),
                 verticalArrangement = Arrangement.SpaceEvenly
             ) {
                 Row {
@@ -102,7 +96,6 @@ fun ProvincialResultsView(
 @Composable
 fun CardViews() {
     Column {
-        // Tax Views
         CustomTaxResultsView(
             taxAmount = 10.00,
             totalAmount = 50.00,
@@ -117,36 +110,5 @@ fun CardViews() {
             amount = 5.00,
             totalAmount = 50.00,
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        CustomTaxResultsView(
-            taxAmount = 10.00,
-            totalAmount = 50.00,
-            itemAmount = 50.00,
-            taxRate = 10.00
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        // Budget Views
-        CustomTaxResultsView(
-            taxAmount = 10.00,
-            totalAmount = 50.00,
-            itemAmount = 50.00,
-            taxRate = 10.00
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        ProvincialResultsView(
-            pst = 5.0,
-            gst = 5.0,
-            hst = 5.0,
-            amount = 5.00,
-            totalAmount = 50.0
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        CustomTaxResultsView(
-            taxAmount = 10.0,
-            totalAmount = 50.0,
-            itemAmount = 50.00,
-            taxRate = 10.0
-        )
     }
 }
-

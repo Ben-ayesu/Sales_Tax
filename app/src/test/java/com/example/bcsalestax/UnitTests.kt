@@ -41,7 +41,7 @@ class ViewmodelLogic {
         val budget = 100.0
         val taxRate = 10.0
 
-        val result = budgetViewModel.calculateMaxItemAmount(budget, taxRate)
+        val result = salestaxcalculator.example.bcsalestax.domain.TaxCalculator.calculateMaxItemAmount(budget, taxRate)
 
         assertEquals(90.9090909090909, result, 0.01)
     }
@@ -51,7 +51,7 @@ class ViewmodelLogic {
         val maxItemAmount = 90.0
         val taxRate = 10.0
 
-        val result = budgetViewModel.calculateMaxItemTax(maxItemAmount, taxRate)
+        val result = salestaxcalculator.example.bcsalestax.domain.TaxCalculator.calculateMaxItemTax(maxItemAmount, taxRate)
 
         assertEquals(9.0, result, 0.001)
     }

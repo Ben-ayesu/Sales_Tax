@@ -1,5 +1,11 @@
 package salestaxcalculator.example.bcsalestax.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,11 +32,21 @@ fun ResultRow(
             fontSize = 18.sp,
             textAlign = TextAlign.Left
         )
-        Text(
-            text = NumberFormat.getCurrencyInstance().format(value),
-            fontSize = 18.sp,
-            textAlign = TextAlign.Right
-        )
+        val formattedValue = NumberFormat.getCurrencyInstance().format(value ?: 0.0)
+        AnimatedContent(
+            targetState = formattedValue,
+            transitionSpec = {
+                (slideInVertically { height -> height } + fadeIn()) togetherWith
+                        (slideOutVertically { height -> -height } + fadeOut())
+            },
+            label = "ResultValueAnimation"
+        ) { targetText ->
+            Text(
+                text = targetText,
+                fontSize = 18.sp,
+                textAlign = TextAlign.Right
+            )
+        }
     }
 }
 
