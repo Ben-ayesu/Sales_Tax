@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.example.bcsalestax"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "salestaxcalculator.example.bcsalestax"
         minSdk = 21
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 26
         versionName = "12.0.0"
 
