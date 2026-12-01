@@ -1,15 +1,35 @@
 package salestaxcalculator.example.bcsalestax.domain
 
+import kotlinx.serialization.Serializable
 import salestaxcalculator.example.bcsalestax.data.Province
 import salestaxcalculator.example.bcsalestax.data.USState
 
+@Serializable
+data class ComparisonRegion(
+    val id: String,
+    val name: String,
+    val code: String,
+    val countryFlag: String,
+    val taxRate: Double,
+    val subtitle: String
+)
+
+data class RegionComparisonRow(
+    val region: ComparisonRegion,
+    val preTaxAmount: Double,
+    val taxAmount: Double,
+    val totalAmount: Double,
+    val extraOverLowest: Double,
+    val isLowest: Boolean
+)
+
 object TaxCalculator {
     fun calculateTotalTax(amount: Double, taxRate: Double): Double {
-        return (taxRate / 100.0) * amount
+        return (taxRate.coerceAtLeast(0.0) / 100.0) * amount.coerceAtLeast(0.0)
     }
 
     fun calculateTotalAmount(amount: Double, taxAmount: Double): Double {
-        return amount + taxAmount
+        return amount.coerceAtLeast(0.0) + taxAmount.coerceAtLeast(0.0)
     }
 
     data class ProvincialTaxResult(
@@ -20,10 +40,11 @@ object TaxCalculator {
     )
 
     fun calculateProvincialTaxes(amount: Double, province: Province): ProvincialTaxResult {
-        val gst = amount * (province.gst / 100.0)
-        val pst = amount * (province.pst / 100.0)
-        val hst = amount * (province.hst / 100.0)
-        val total = amount + gst + pst + hst
+        val safe = amount.coerceAtLeast(0.0)
+        val gst = safe * (province.gst / 100.0)
+        val pst = safe * (province.pst / 100.0)
+        val hst = safe * (province.hst / 100.0)
+        val total = safe + gst + pst + hst
         return ProvincialTaxResult(
             gstAmount = gst,
             pstAmount = pst,
@@ -39,8 +60,9 @@ object TaxCalculator {
     )
 
     fun calculateStateTaxes(amount: Double, state: USState): StateTaxResult {
-        val taxAmount = amount * (state.taxRate / 100.0)
-        val total = amount + taxAmount
+        val safe = amount.coerceAtLeast(0.0)
+        val taxAmount = safe * (state.taxRate / 100.0)
+        val total = safe + taxAmount
         return StateTaxResult(
             taxRate = state.taxRate,
             taxAmount = taxAmount,
@@ -175,5 +197,120 @@ object TaxCalculator {
             grandTotal = grandTotal,
             perPersonAmount = grandTotal / safeSplit
         )
+    }
+
+    data class CompleteReceiptBreakdown(
+        val originalInput: Double,
+        val preDiscountBase: Double,
+        val discountAmount: Double,
+        val netSubtotal: Double,
+        val gstAmount: Double,
+        val pstAmount: Double,
+        val hstAmount: Double,
+        val totalTaxAmount: Double,
+        val tipAmount: Double,
+        val grandTotal: Double,
+        val perPersonTotal: Double,
+        val splitCount: Int
+    )
+
+    fun calculateCompleteBreakdown(
+        rawAmount: Double,
+        effectiveTaxRate: Double,
+        province: Province? = null,
+        isTaxIncluded: Boolean = false,
+        discountEnabled: Boolean = false,
+        discountPercent: Double = 0.0,
+        taxBeforeDiscount: Boolean = false,
+        tipEnabled: Boolean = false,
+        tipPercent: Double = 0.0,
+        tipOnPostTax: Boolean = false,
+        splitCount: Int = 1
+    ): CompleteReceiptBreakdown {
+        val safeSplit = splitCount.coerceAtLeast(1)
+        if (rawAmount <= 0.0) {
+            return CompleteReceiptBreakdown(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, safeSplit)
+        }
+
+        val safeRate = effectiveTaxRate.coerceAtLeast(0.0)
+
+        if (isTaxIncluded) {
+            // Input already includes tax: extract base and tax, then optionally add tip & split
+            val reverse = calculateReverseTax(rawAmount, safeRate)
+            val base = reverse.preTaxAmount
+            val gst = if (province != null) base * (province.gst / 100.0) else 0.0
+            val pst = if (province != null) base * (province.pst / 100.0) else 0.0
+            val hst = if (province != null) base * (province.hst / 100.0) else 0.0
+            val totalTax = reverse.taxAmount
+            val tipBase = if (tipOnPostTax) rawAmount else base
+            val tip = if (tipEnabled) tipBase * (tipPercent.coerceAtLeast(0.0) / 100.0) else 0.0
+            val grand = rawAmount + tip
+            return CompleteReceiptBreakdown(
+                originalInput = rawAmount,
+                preDiscountBase = base,
+                discountAmount = 0.0,
+                netSubtotal = base,
+                gstAmount = gst,
+                pstAmount = pst,
+                hstAmount = hst,
+                totalTaxAmount = totalTax,
+                tipAmount = tip,
+                grandTotal = grand,
+                perPersonTotal = grand / safeSplit,
+                splitCount = safeSplit
+            )
+        }
+
+        val clampedDisc = if (discountEnabled) discountPercent.coerceIn(0.0, 100.0) else 0.0
+        val discountAmt = rawAmount * (clampedDisc / 100.0)
+        val netSub = (rawAmount - discountAmt).coerceAtLeast(0.0)
+        val taxableAmount = if (discountEnabled && taxBeforeDiscount) rawAmount else netSub
+
+        val gst = if (province != null) taxableAmount * (province.gst / 100.0) else 0.0
+        val pst = if (province != null) taxableAmount * (province.pst / 100.0) else 0.0
+        val hst = if (province != null) taxableAmount * (province.hst / 100.0) else 0.0
+        val totalTax = if (province != null) (gst + pst + hst) else calculateTotalTax(taxableAmount, safeRate)
+
+        val postTaxSub = netSub + totalTax
+        val tipBase = if (tipOnPostTax) postTaxSub else netSub
+        val tip = if (tipEnabled) tipBase * (tipPercent.coerceAtLeast(0.0) / 100.0) else 0.0
+        val grand = postTaxSub + tip
+
+        return CompleteReceiptBreakdown(
+            originalInput = rawAmount,
+            preDiscountBase = rawAmount,
+            discountAmount = discountAmt,
+            netSubtotal = netSub,
+            gstAmount = gst,
+            pstAmount = pst,
+            hstAmount = hst,
+            totalTaxAmount = totalTax,
+            tipAmount = tip,
+            grandTotal = grand,
+            perPersonTotal = grand / safeSplit,
+            splitCount = safeSplit
+        )
+    }
+
+    fun compareRegions(amount: Double, regions: List<ComparisonRegion>): List<RegionComparisonRow> {
+        val safeAmount = amount.coerceAtLeast(0.0)
+        if (regions.isEmpty()) return emptyList()
+        val totals = regions.map { region ->
+            val tax = calculateTotalTax(safeAmount, region.taxRate)
+            Triple(region, tax, safeAmount + tax)
+        }
+        val minTotal = totals.minOf { it.third }
+        return totals
+            .sortedBy { it.third }
+            .map { (region, tax, total) ->
+                RegionComparisonRow(
+                    region = region,
+                    preTaxAmount = safeAmount,
+                    taxAmount = tax,
+                    totalAmount = total,
+                    extraOverLowest = (total - minTotal).coerceAtLeast(0.0),
+                    isLowest = kotlin.math.abs(total - minTotal) < 0.0001
+                )
+            }
     }
 }

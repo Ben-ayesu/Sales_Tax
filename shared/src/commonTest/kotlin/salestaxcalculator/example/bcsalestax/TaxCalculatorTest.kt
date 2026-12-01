@@ -1,10 +1,15 @@
 package salestaxcalculator.example.bcsalestax
 
+import salestaxcalculator.example.bcsalestax.data.UsZipTaxLookup
 import salestaxcalculator.example.bcsalestax.data.provinces
 import salestaxcalculator.example.bcsalestax.data.usStates
+import salestaxcalculator.example.bcsalestax.domain.ComparisonRegion
+import salestaxcalculator.example.bcsalestax.domain.PriceTagParser
 import salestaxcalculator.example.bcsalestax.domain.TaxCalculator
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class TaxCalculatorTest {
 
@@ -56,7 +61,7 @@ class TaxCalculatorTest {
 
     @Test
     fun testProvincialBudgetCalculation() {
-        val bc = provinces.first { it.name == "British Columbia" } // 5% GST + 7% PST = 12%
+        val bc = provinces.first { it.name == "British Columbia" }
         val result = TaxCalculator.calculateProvincialBudget(112.0, bc)
         assertEquals(100.0, result.maxItemAmount, 0.001)
         assertEquals(5.0, result.gstAmount, 0.001)
@@ -89,5 +94,69 @@ class TaxCalculatorTest {
         assertEquals(15.0, result.tipAmount, 0.001)
         assertEquals(125.0, result.grandTotal, 0.001)
         assertEquals(62.5, result.perPersonAmount, 0.001)
+    }
+
+    @Test
+    fun testCompleteBreakdownWithDiscountAndTip() {
+        val bc = provinces.first { it.code == "BC" }
+        val res = TaxCalculator.calculateCompleteBreakdown(
+            rawAmount = 100.0,
+            effectiveTaxRate = bc.totalTaxRate,
+            province = bc,
+            discountEnabled = true,
+            discountPercent = 20.0,
+            taxBeforeDiscount = false,
+            tipEnabled = true,
+            tipPercent = 15.0,
+            tipOnPostTax = false,
+            splitCount = 2
+        )
+        // $100 - 20% = $80 net subtotal; BC tax = $4 GST + $5.60 PST = $9.60; 15% tip on $80 = $12; grand = $101.60; /2 = $50.80
+        assertEquals(20.0, res.discountAmount, 0.001)
+        assertEquals(80.0, res.netSubtotal, 0.001)
+        assertEquals(4.0, res.gstAmount, 0.001)
+        assertEquals(5.6, res.pstAmount, 0.001)
+        assertEquals(9.6, res.totalTaxAmount, 0.001)
+        assertEquals(12.0, res.tipAmount, 0.001)
+        assertEquals(101.6, res.grandTotal, 0.001)
+        assertEquals(50.8, res.perPersonTotal, 0.001)
+    }
+
+    @Test
+    fun testUsZipOfflineLookup() {
+        val bh = UsZipTaxLookup.lookupOffline("90210")
+        assertNotNull(bh)
+        assertEquals("CA", bh.stateCode)
+        assertEquals(10.50, bh.combinedRate, 0.001)
+
+        val nyc = UsZipTaxLookup.lookupOffline("10001")
+        assertNotNull(nyc)
+        assertEquals("NY", nyc.stateCode)
+        assertEquals(8.875, nyc.combinedRate, 0.001)
+
+        val portland = UsZipTaxLookup.lookupOffline("97204")
+        assertNotNull(portland)
+        assertEquals("OR", portland.stateCode)
+        assertEquals(0.0, portland.combinedRate, 0.001)
+    }
+
+    @Test
+    fun testPriceTagParser() {
+        val prices = PriceTagParser.extractCandidatePrices("SALE NOW $29.99 Reg $1,249.50 or 8.50")
+        assertEquals(listOf(29.99, 1249.50, 8.50), prices)
+    }
+
+    @Test
+    fun testRegionComparisonSorting() {
+        val regions = listOf(
+            ComparisonRegion("CA-BC", "British Columbia", "BC", "🇨🇦", 12.0, "5% GST + 7% PST"),
+            ComparisonRegion("CA-AB", "Alberta", "AB", "🇨🇦", 5.0, "5% GST"),
+            ComparisonRegion("US-OR", "Oregon", "OR", "🇺🇸", 0.0, "0% State")
+        )
+        val rows = TaxCalculator.compareRegions(1000.0, regions)
+        assertEquals("US-OR", rows.first().region.id)
+        assertTrue(rows.first().isLowest)
+        assertEquals(0.0, rows.first().extraOverLowest, 0.001)
+        assertEquals(120.0, rows.last().extraOverLowest, 0.001)
     }
 }

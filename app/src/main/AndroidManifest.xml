@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:enableOnBackInvokedCallback="true"
@@ -17,6 +20,7 @@
         <activity
             android:name="salestaxcalculator.example.bcsalestax.MainActivity"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.BCSalesTax">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -28,6 +32,17 @@
                 android:name="android.app.lib_name"
                 android:value="" />
         </activity>
+
+        <receiver
+            android:name="salestaxcalculator.example.bcsalestax.widget.SalesTaxWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sales_tax_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

@@ -1,9 +1,8 @@
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidLibrary)
     alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -14,7 +13,7 @@ kotlin {
             }
         }
     }
-    
+
     jvm("desktop")
 
     sourceSets {
@@ -25,6 +24,7 @@ kotlin {
                 implementation(compose.material3)
                 @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
                 implementation(compose.components.resources)
+                implementation(libs.kotlinx.serialization.json)
             }
         }
         val commonTest by getting {
@@ -34,11 +34,10 @@ kotlin {
         }
         val androidMain by getting {
             dependencies {
-                implementation("androidx.core:core-ktx:1.13.1")
-                implementation("androidx.appcompat:appcompat:1.7.0")
-                implementation("androidx.activity:activity-compose:1.9.0")
-                implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3")
-
+                implementation(libs.core.ktx)
+                implementation(libs.appcompat)
+                implementation(libs.activity.compose)
+                implementation(libs.lifecycle.viewmodel.ktx)
             }
         }
         val desktopMain by getting {
