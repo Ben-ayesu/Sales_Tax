@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
@@ -68,8 +68,8 @@ fun TaxBreakdownBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             if (baseFraction > 0f) {
@@ -125,7 +125,7 @@ private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(
             modifier = Modifier
-                .size(8.dp)
+                .size(7.dp)
                 .clip(CircleShape)
                 .background(color)
         )
@@ -150,13 +150,11 @@ fun HeroReceiptCard(
     val currency = NumberFormat.getCurrencyInstance()
     val formattedGrandTotal = currency.format(breakdown.grandTotal)
 
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -168,18 +166,19 @@ fun HeroReceiptCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isTaxIncluded) "EXTRACTED RECEIPT TOTAL" else "FINAL TOTAL",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = if (isTaxIncluded) "Receipt Total" else "Total",
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                 ) {
                     Text(
                         text = regionLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
@@ -192,16 +191,16 @@ fun HeroReceiptCard(
             ) { totalText ->
                 Text(
                     text = totalText,
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Bold
                 )
             }
 
             if (breakdown.splitCount > 1 && breakdown.grandTotal > 0.0) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -210,15 +209,15 @@ fun HeroReceiptCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Split ÷ ${breakdown.splitCount} people",
+                            text = "Split ÷ ${breakdown.splitCount}",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = "${currency.format(breakdown.perPersonTotal)} / person",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -230,7 +229,7 @@ fun HeroReceiptCard(
                 tipAmount = breakdown.tipAmount
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             if (breakdown.discountAmount > 0.0) {
                 BreakdownLineItem(
@@ -238,7 +237,7 @@ fun HeroReceiptCard(
                     value = currency.format(breakdown.preDiscountBase)
                 )
                 BreakdownLineItem(
-                    label = "Discount Savings",
+                    label = "Discount",
                     value = "−${currency.format(breakdown.discountAmount)}",
                     valueColor = MaterialTheme.colorScheme.primary,
                     isBold = true
@@ -246,7 +245,7 @@ fun HeroReceiptCard(
             }
 
             BreakdownLineItem(
-                label = if (isTaxIncluded) "Pre-Tax Base Price" else "Taxable Subtotal",
+                label = if (isTaxIncluded) "Pre-Tax Base" else "Subtotal",
                 value = currency.format(breakdown.netSubtotal)
             )
 
@@ -303,19 +302,19 @@ fun BudgetHeroCard(
     val currency = NumberFormat.getCurrencyInstance()
     val formattedSticker = currency.format(maxStickerPrice)
 
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "MAX STICKER PRICE YOU CAN AFFORD",
-                style = MaterialTheme.typography.labelMedium,
+                text = "Max Sticker Price",
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             AnimatedContent(
@@ -325,9 +324,9 @@ fun BudgetHeroCard(
             ) { text ->
                 Text(
                     text = text,
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Bold
                 )
             }
 
@@ -336,7 +335,7 @@ fun BudgetHeroCard(
                 taxAmount = taxReserved
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             BreakdownLineItem("Available Budget", currency.format(effectiveBudget))
             if (isCanadianMode) {
@@ -400,7 +399,7 @@ fun CustomTaxResultsView(
 
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         colors = CardDefaults.cardColors(),
     ) {
         Column(
@@ -462,7 +461,7 @@ fun ProvincialResultsView(
 
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         colors = CardDefaults.cardColors()
     ) {
         Column(

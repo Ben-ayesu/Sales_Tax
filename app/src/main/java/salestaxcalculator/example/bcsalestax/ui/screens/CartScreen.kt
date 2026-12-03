@@ -1,6 +1,7 @@
 package salestaxcalculator.example.bcsalestax.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,8 +24,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -32,7 +31,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,19 +67,19 @@ fun CartScreen(
             Icon(
                 imageVector = Icons.Outlined.ShoppingBag,
                 contentDescription = null,
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(56.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "Your Shopping Cart is Empty",
+                text = "Your Cart is Empty",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Add items from the Calculator tab to build a multi-item receipt, toggle tax exemptions, and share totals.",
+                text = "Add items from Calculate to track totals, toggle tax-exempt items, and share a receipt.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -92,7 +91,7 @@ fun CartScreen(
             ) {
                 Icon(Icons.Filled.Calculate, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Calculate an Item")
+                Text("Go to Calculator")
             }
         }
         return
@@ -105,13 +104,13 @@ fun CartScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -124,19 +123,19 @@ fun CartScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "RECEIPT TOTAL (${uiState.totalCartItemCount} ITEMS)",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "Receipt (${uiState.totalCartItemCount} items)",
+                            style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         TextButton(onClick = viewModel::clearItems) {
-                            Text("Clear All")
+                            Text("Clear")
                         }
                     }
 
                     Text(
                         text = currency.format(grandTotal),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.ExtraBold
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.Bold
                     )
 
                     TaxBreakdownBar(
@@ -144,14 +143,14 @@ fun CartScreen(
                         taxAmount = totalTax
                     )
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Pre-Tax Subtotal",
+                            text = "Subtotal",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -167,7 +166,7 @@ fun CartScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Combined Tax",
+                            text = "Tax",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -175,7 +174,7 @@ fun CartScreen(
                             text = currency.format(totalTax),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.tertiary
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
 
@@ -194,7 +193,7 @@ fun CartScreen(
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Share / Export Receipt")
+                        Text("Share Receipt")
                     }
                 }
             }
@@ -222,8 +221,10 @@ private fun CartItemCard(
     onToggleExempt: () -> Unit,
     onDelete: () -> Unit
 ) {
-    OutlinedCard(
-        shape = RoundedCornerShape(18.dp),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -239,7 +240,7 @@ private fun CartItemCard(
                     Text(
                         text = item.name.ifBlank { "Item $index" },
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     if (item.regionLabel.isNotBlank()) {
                         Text(
@@ -281,7 +282,7 @@ private fun CartItemCard(
                         Icon(Icons.Filled.Remove, contentDescription = "Decrease quantity")
                     }
                     Text(
-                        text = "Qty ${item.quantity}",
+                        text = "×${item.quantity}",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -301,7 +302,7 @@ private fun CartItemCard(
                         selected = item.isTaxExempt,
                         onClick = onToggleExempt,
                         label = {
-                            Text(if (item.isTaxExempt) "Exempt (0%)" else "Taxable")
+                            Text(if (item.isTaxExempt) "Exempt" else "Taxable")
                         },
                         shape = RoundedCornerShape(50)
                     )

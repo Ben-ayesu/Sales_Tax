@@ -78,11 +78,11 @@ class MainActivity : ComponentActivity() {
                 val isOnBudget = currentDestination?.hierarchy?.any { it.hasRoute(BudgetRoute::class) } == true
                 val isOnCompare = currentDestination?.hierarchy?.any { it.hasRoute(CompareRoute::class) } == true
 
-                val (topTitle, topSubtitle) = when {
-                    isOnCart -> "Shopping Cart" to "Saved automatically · Share or adjust items"
-                    isOnBudget -> "Budget Planner" to "Find the max sticker price within your budget"
-                    isOnCompare -> "Compare Regions" to "Side-by-side tax rates across Canada & USA"
-                    else -> "Sales Tax" to "Instant tax, discounts, tips & tag scanner"
+                val topTitle = when {
+                    isOnCart -> "Cart"
+                    isOnBudget -> "Budget"
+                    isOnCompare -> "Compare"
+                    else -> "Sales Tax"
                 }
 
                 Scaffold(
@@ -91,8 +91,6 @@ class MainActivity : ComponentActivity() {
                     topBar = {
                         TopAppBar(
                             title = topTitle,
-                            subtitle = topSubtitle,
-                            viewModel = salesTaxViewModel,
                             showScanAction = isOnSales,
                             onOpenScanner = { showScannerFromTopBar = true }
                         )
@@ -108,8 +106,8 @@ class MainActivity : ComponentActivity() {
                         navController = navController,
                         startDestination = SalesRoute,
                         modifier = Modifier.padding(innerPadding),
-                        enterTransition = { fadeIn(animationSpec = tween(220)) },
-                        exitTransition = { fadeOut(animationSpec = tween(180)) }
+                        enterTransition = { fadeIn(animationSpec = tween(200)) },
+                        exitTransition = { fadeOut(animationSpec = tween(160)) }
                     ) {
                         composable<SalesRoute> {
                             SalesTaxScreen(

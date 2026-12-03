@@ -1,7 +1,7 @@
 package salestaxcalculator.example.bcsalestax.ui.screens
 
 import ChipsRow
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,9 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,8 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.bcsalestax.R
-import salestaxcalculator.example.bcsalestax.data.Province
-import salestaxcalculator.example.bcsalestax.data.USState
 import salestaxcalculator.example.bcsalestax.data.provinces
 import salestaxcalculator.example.bcsalestax.data.usStates
 import salestaxcalculator.example.bcsalestax.ui.components.BudgetHeroCard
@@ -129,8 +126,7 @@ fun BudgetScreen(viewModel: BudgetViewModel) {
                     "$25" to "25",
                     "$50" to "50",
                     "$100" to "100",
-                    "$250" to "250",
-                    "$500" to "500"
+                    "$250" to "250"
                 ),
                 onSelectValue = viewModel::onBudgetChanged
             )
@@ -138,8 +134,10 @@ fun BudgetScreen(viewModel: BudgetViewModel) {
 
         if (uiState.cartTotalWithTax > 0.0) {
             val currency = NumberFormat.getCurrencyInstance()
-            OutlinedCard(
-                shape = RoundedCornerShape(18.dp),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
@@ -153,12 +151,12 @@ fun BudgetScreen(viewModel: BudgetViewModel) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Deduct Current Cart (${currency.format(uiState.cartTotalWithTax)})",
+                            text = "Deduct Cart (${currency.format(uiState.cartTotalWithTax)})",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Calculates max sticker price for your remaining budget",
+                            text = "Plan with your remaining budget",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -192,124 +190,40 @@ fun BudgetScreen(viewModel: BudgetViewModel) {
                         onValueChange = viewModel::onTaxInputChanged
                     )
                     QuickAmountRow(
-                        presets = listOf(
-                            "5%" to "5",
-                            "7%" to "7",
-                            "12%" to "12",
-                            "13%" to "13",
-                            "15%" to "15"
-                        ),
+                        presets = listOf("5%" to "5", "7%" to "7", "12%" to "12", "13%" to "13"),
                         onSelectValue = viewModel::onTaxInputChanged
                     )
                 }
             }
             stringResource(R.string.canada) -> {
-                BudgetCanadaPickerSection(
-                    uiState = uiState,
-                    onOpenPicker = { showProvinceSheet = true },
-                    onSelectProvince = viewModel::onProvinceSelected,
-                    onToggleFavorite = viewModel::toggleFavoriteRegion
+                val selected = uiState.selectedProvince ?: provinces[1]
+                RegionSelectorCard(
+                    flagEmoji = "🇨🇦",
+                    code = selected.code,
+                    title = selected.name,
+                    subtitle = selected.breakdownLabel,
+                    rateBadge = "${formatRateShort(selected.totalTaxRate)}%",
+                    isFavorite = "CA:${selected.name}" in uiState.favoriteRegionIds,
+                    onToggleFavorite = { viewModel.toggleFavoriteRegion("CA:${selected.name}") },
+                    onClick = { showProvinceSheet = true },
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
             stringResource(R.string.usa) -> {
-                BudgetUsaPickerSection(
-                    uiState = uiState,
-                    onOpenPicker = { showStateSheet = true },
-                    onSelectState = viewModel::onStateSelected,
-                    onToggleFavorite = viewModel::toggleFavoriteRegion
+                val selected = uiState.selectedState ?: usStates[4]
+                RegionSelectorCard(
+                    flagEmoji = "🇺🇸",
+                    code = selected.code,
+                    title = selected.name,
+                    subtitle = "${selected.taxRate}% state tax",
+                    rateBadge = "${formatRateShort(selected.taxRate)}%",
+                    isFavorite = "US:${selected.name}" in uiState.favoriteRegionIds,
+                    onToggleFavorite = { viewModel.toggleFavoriteRegion("US:${selected.name}") },
+                    onClick = { showStateSheet = true },
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun BudgetCanadaPickerSection(
-    uiState: BudgetUiState,
-    onOpenPicker: () -> Unit,
-    onSelectProvince: (Province) -> Unit,
-    onToggleFavorite: (String) -> Unit
-) {
-    val selected = uiState.selectedProvince ?: provinces[1]
-    val favs = remember(uiState.favoriteRegionIds) {
-        provinces.filter { "CA:${it.name}" in uiState.favoriteRegionIds }
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (favs.isNotEmpty()) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                favs.forEach { p ->
-                    FilterChip(
-                        selected = p.name == selected.name,
-                        onClick = { onSelectProvince(p) },
-                        label = { Text("${p.code} · ${formatRateShort(p.totalTaxRate)}%") },
-                        shape = RoundedCornerShape(50)
-                    )
-                }
-            }
-        }
-        RegionSelectorCard(
-            flagEmoji = "🇨🇦",
-            code = selected.code,
-            title = selected.name,
-            subtitle = selected.breakdownLabel,
-            rateBadge = "${formatRateShort(selected.totalTaxRate)}%",
-            isFavorite = "CA:${selected.name}" in uiState.favoriteRegionIds,
-            onToggleFavorite = { onToggleFavorite("CA:${selected.name}") },
-            onClick = onOpenPicker
-        )
-    }
-}
-
-@Composable
-private fun BudgetUsaPickerSection(
-    uiState: BudgetUiState,
-    onOpenPicker: () -> Unit,
-    onSelectState: (USState) -> Unit,
-    onToggleFavorite: (String) -> Unit
-) {
-    val selected = uiState.selectedState ?: usStates[4]
-    val favs = remember(uiState.favoriteRegionIds) {
-        usStates.filter { "US:${it.name}" in uiState.favoriteRegionIds }
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (favs.isNotEmpty()) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                favs.forEach { s ->
-                    FilterChip(
-                        selected = s.name == selected.name,
-                        onClick = { onSelectState(s) },
-                        label = { Text("${s.code} · ${formatRateShort(s.taxRate)}%") },
-                        shape = RoundedCornerShape(50)
-                    )
-                }
-            }
-        }
-        RegionSelectorCard(
-            flagEmoji = "🇺🇸",
-            code = selected.code,
-            title = selected.name,
-            subtitle = "${selected.taxRate}% state tax",
-            rateBadge = "${formatRateShort(selected.taxRate)}%",
-            isFavorite = "US:${selected.name}" in uiState.favoriteRegionIds,
-            onToggleFavorite = { onToggleFavorite("US:${selected.name}") },
-            onClick = onOpenPicker
-        )
     }
 }
 

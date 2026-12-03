@@ -3,6 +3,7 @@ package salestaxcalculator.example.bcsalestax.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,22 +15,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,11 +61,12 @@ fun CompareScreen(viewModel: CompareViewModel) {
     var showCustomizeSheet by rememberSaveable { mutableStateOf(false) }
     val currency = NumberFormat.getCurrencyInstance()
     val maxTaxRate = (uiState.rows.maxOfOrNull { it.region.taxRate } ?: 15.0).coerceAtLeast(1.0)
+    val selectedSet = uiState.selectedRegionIds.toSet()
 
     if (showCustomizeSheet) {
         CustomizeCompareRegionsSheet(
             allRegions = viewModel.allAvailableRegions,
-            selectedIds = uiState.selectedRegionIds.toSet(),
+            selectedIds = selectedSet,
             onToggle = viewModel::toggleRegionInComparison,
             onDismiss = { showCustomizeSheet = false }
         )
@@ -77,7 +81,7 @@ fun CompareScreen(viewModel: CompareViewModel) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TextField(
                     value = uiState.amountInput,
-                    label = "Purchase Price to Compare",
+                    label = "Price to Compare",
                     leadingIcon = "$",
                     onValueChange = viewModel::onAmountChanged
                 )
@@ -86,36 +90,82 @@ fun CompareScreen(viewModel: CompareViewModel) {
                         "$100" to "100",
                         "$500" to "500",
                         "$1,000" to "1000",
-                        "$2,500" to "2500",
-                        "$5,000" to "5000"
+                        "$2,500" to "2500"
                     ),
                     onSelectValue = viewModel::onAmountChanged
                 )
             }
         }
 
+        // 1-Tap Preset Switcher + Edit Regions
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Comparing ${uiState.rows.size} Regions (Ranked Lowest → Highest)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                FilledTonalButton(
+                viewModel.presets.forEach { preset ->
+                    val isSelected = selectedSet == preset.regionIds.toSet()
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { viewModel.applyPreset(preset) },
+                        label = { Text(preset.label) },
+                        shape = RoundedCornerShape(50)
+                    )
+                }
+                AssistChip(
                     onClick = { showCustomizeSheet = true },
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.Tune,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text("Edit (${uiState.rows.size})") },
+                    shape = RoundedCornerShape(50)
+                )
+            }
+        }
+
+        // Crisp Best-Deal Summary Banner
+        val lowest = uiState.lowestRow
+        if (lowest != null && uiState.maxSavings > 0.0) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Filled.Tune, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Regions")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Lowest: ${lowest.region.countryFlag} ${lowest.region.name}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "Save up to ${currency.format(uiState.maxSavings)} compared to highest",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                        Text(
+                            text = currency.format(lowest.totalAmount),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
@@ -138,16 +188,17 @@ private fun ComparisonRowCard(
 ) {
     val barFraction = (row.region.taxRate / maxTaxRate).toFloat().coerceIn(0.02f, 1f)
 
-    OutlinedCard(
-        shape = RoundedCornerShape(20.dp),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
-            width = if (row.isLowest) 2.dp else 1.dp,
+            width = if (row.isLowest) 1.5.dp else 1.dp,
             color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -158,58 +209,42 @@ private fun ComparisonRowCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = "${row.region.countryFlag} ${row.region.name}",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
-                        if (row.isLowest) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = "Best Deal",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "${formatCleanPct(row.region.taxRate)}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     Text(
-                        text = row.region.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = currency.format(row.totalAmount),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
                         text = if (row.isLowest) {
-                            "Tax: ${currency.format(row.taxAmount)}"
+                            "Lowest total · Tax ${currency.format(row.taxAmount)}"
                         } else {
-                            "+${currency.format(row.extraOverLowest)} · Tax ${currency.format(row.taxAmount)}"
+                            "+${currency.format(row.extraOverLowest)} more · Tax ${currency.format(row.taxAmount)}"
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                Text(
+                    text = currency.format(row.totalAmount),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
+                    .height(5.dp)
                     .clip(RoundedCornerShape(3.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             ) {
@@ -217,7 +252,7 @@ private fun ComparisonRowCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(barFraction)
-                            .height(6.dp)
+                            .height(5.dp)
                             .background(
                                 if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
                             )
@@ -226,6 +261,10 @@ private fun ComparisonRowCard(
             }
         }
     }
+}
+
+private fun formatCleanPct(rate: Double): String {
+    return if (rate % 1.0 == 0.0) rate.toInt().toString() else "%.3f".format(rate).trimEnd('0').trimEnd('.')
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -313,7 +352,7 @@ private fun CustomizeCompareRegionsSheet(
                             )
                         }
                         Text(
-                            text = "${region.taxRate}%",
+                            text = "${formatCleanPct(region.taxRate)}%",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary

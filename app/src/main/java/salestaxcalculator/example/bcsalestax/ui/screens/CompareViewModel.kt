@@ -18,16 +18,64 @@ import salestaxcalculator.example.bcsalestax.domain.ComparisonRegion
 import salestaxcalculator.example.bcsalestax.domain.RegionComparisonRow
 import salestaxcalculator.example.bcsalestax.domain.TaxCalculator
 
+data class ComparePreset(
+    val id: String,
+    val label: String,
+    val regionIds: List<String>
+)
+
 data class CompareUiState(
     val amountInput: String = "100",
     val selectedRegionIds: List<String> = emptyList(),
     val rows: List<RegionComparisonRow> = emptyList()
-)
+) {
+    val lowestRow: RegionComparisonRow?
+        get() = rows.firstOrNull()
+
+    val maxSavings: Double
+        get() = if (rows.size >= 2) (rows.last().totalAmount - rows.first().totalAmount).coerceAtLeast(0.0) else 0.0
+}
 
 class CompareViewModel(
     private val preferencesStore: UserPreferencesStore = InMemoryUserPreferencesStore(),
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Unconfined
 ) : ViewModel() {
+
+    val presets: List<ComparePreset> = listOf(
+        ComparePreset(
+            id = "cross_border",
+            label = "🌎 Popular",
+            regionIds = listOf(
+                "CA:British Columbia",
+                "CA:Alberta",
+                "CA:Ontario",
+                "US:Washington",
+                "US:Oregon"
+            )
+        ),
+        ComparePreset(
+            id = "canada",
+            label = "🇨🇦 Canada",
+            regionIds = listOf(
+                "CA:Alberta",
+                "CA:British Columbia",
+                "CA:Ontario",
+                "CA:Nova Scotia",
+                "CA:Quebec"
+            )
+        ),
+        ComparePreset(
+            id = "usa",
+            label = "🇺🇸 USA",
+            regionIds = listOf(
+                "US:Oregon",
+                "US:New York",
+                "US:Texas",
+                "US:Washington",
+                "US:California"
+            )
+        )
+    )
 
     val allAvailableRegions: List<ComparisonRegion> = buildList {
         provinces.forEach { p ->
@@ -76,6 +124,13 @@ class CompareViewModel(
 
     fun onAmountChanged(value: String) {
         _uiState.update { recalculate(it.copy(amountInput = value)) }
+    }
+
+    fun applyPreset(preset: ComparePreset) {
+        _uiState.update { recalculate(it.copy(selectedRegionIds = preset.regionIds)) }
+        viewModelScope.launch(mainDispatcher) {
+            preferencesStore.updateData { it.copy(comparedRegionIds = preset.regionIds) }
+        }
     }
 
     fun toggleRegionInComparison(regionId: String) {
