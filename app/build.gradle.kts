@@ -12,8 +12,8 @@ android {
         applicationId = "salestaxcalculator.example.bcsalestax"
         minSdk = 21
         targetSdk = 36
-        versionCode = 26
-        versionName = "12.0.0"
+        versionCode = 27
+        versionName = "12.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
