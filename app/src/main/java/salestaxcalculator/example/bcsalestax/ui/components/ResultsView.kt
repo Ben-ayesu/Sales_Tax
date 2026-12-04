@@ -1,6 +1,7 @@
 package salestaxcalculator.example.bcsalestax.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
@@ -68,8 +70,8 @@ fun TaxBreakdownBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             if (baseFraction > 0f) {
@@ -125,7 +127,7 @@ private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(
             modifier = Modifier
-                .size(7.dp)
+                .size(6.dp)
                 .clip(CircleShape)
                 .background(color)
         )
@@ -140,7 +142,6 @@ private fun LegendDot(color: Color, label: String) {
 @Composable
 fun HeroReceiptCard(
     breakdown: TaxCalculator.CompleteReceiptBreakdown,
-    regionLabel: String,
     effectiveTaxRate: Double,
     isCanadianMode: Boolean,
     isTaxIncluded: Boolean,
@@ -149,138 +150,151 @@ fun HeroReceiptCard(
 ) {
     val currency = NumberFormat.getCurrencyInstance()
     val formattedGrandTotal = currency.format(breakdown.grandTotal)
+    val hasAmount = breakdown.grandTotal > 0.0
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            // Top Focal Amount
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (isTaxIncluded) "Receipt Total" else "Total",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = if (isTaxIncluded) "TOTAL (TAX INCLUDED)" else "TOTAL TO PAY",
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 0.8.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                ) {
+                AnimatedContent(
+                    targetState = formattedGrandTotal,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "HeroGrandTotal"
+                ) { totalText ->
                     Text(
-                        text = regionLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        text = totalText,
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
 
-            AnimatedContent(
-                targetState = formattedGrandTotal,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "HeroGrandTotal"
-            ) { totalText ->
-                Text(
-                    text = totalText,
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
+            // 2-Column Core Metric Grid (Subtotal vs Tax)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MetricTile(
+                    label = if (isTaxIncluded) "Pre-Tax Price" else "Subtotal",
+                    value = currency.format(breakdown.netSubtotal),
+                    modifier = Modifier.weight(1f)
+                )
+                MetricTile(
+                    label = "Tax (${formatPctClean(effectiveTaxRate)}%)",
+                    value = currency.format(breakdown.totalTaxAmount),
+                    valueColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
-            if (breakdown.splitCount > 1 && breakdown.grandTotal > 0.0) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Split ÷ ${breakdown.splitCount}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+            // Optional Secondary Breakdown Pills (Canadian GST/PST/HST, US Jurisdictions, Discount, Tip, Split)
+            val showSubDetails = hasAmount && (
+                (isCanadianMode && (breakdown.gstAmount > 0.0 && breakdown.pstAmount > 0.0)) ||
+                    (usJurisdictions.size > 1) ||
+                    breakdown.discountAmount > 0.0 ||
+                    breakdown.tipAmount > 0.0 ||
+                    breakdown.splitCount > 1
+                )
+
+            AnimatedVisibility(visible = showSubDetails) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    if (isCanadianMode && breakdown.gstAmount > 0.0 && breakdown.pstAmount > 0.0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "GST (5%): ${currency.format(breakdown.gstAmount)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "PST/QST: ${currency.format(breakdown.pstAmount)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (!isCanadianMode && usJurisdictions.size > 1 && breakdown.netSubtotal > 0.0) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            usJurisdictions.forEach { jur ->
+                                val jurAmt = breakdown.netSubtotal * (jur.ratePct / 100.0)
+                                BreakdownLineItem(
+                                    label = "${jur.name} (${formatPctClean(jur.ratePct)}%)",
+                                    value = currency.format(jurAmt)
+                                )
+                            }
+                        }
+                    }
+
+                    if (breakdown.discountAmount > 0.0) {
+                        BreakdownLineItem(
+                            label = "Discount Saved",
+                            value = "−${currency.format(breakdown.discountAmount)}",
+                            valueColor = MaterialTheme.colorScheme.primary,
+                            isBold = true
                         )
-                        Text(
-                            text = "${currency.format(breakdown.perPersonTotal)} / person",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                    }
+
+                    if (breakdown.tipAmount > 0.0) {
+                        BreakdownLineItem(
+                            label = "Tip Added",
+                            value = "+${currency.format(breakdown.tipAmount)}"
                         )
+                    }
+
+                    if (breakdown.splitCount > 1) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Split ÷ ${breakdown.splitCount} people",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "${currency.format(breakdown.perPersonTotal)} / person",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            TaxBreakdownBar(
-                baseAmount = breakdown.netSubtotal,
-                taxAmount = breakdown.totalTaxAmount,
-                tipAmount = breakdown.tipAmount
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            if (breakdown.discountAmount > 0.0) {
-                BreakdownLineItem(
-                    label = "Original Price",
-                    value = currency.format(breakdown.preDiscountBase)
-                )
-                BreakdownLineItem(
-                    label = "Discount",
-                    value = "−${currency.format(breakdown.discountAmount)}",
-                    valueColor = MaterialTheme.colorScheme.primary,
-                    isBold = true
-                )
-            }
-
-            BreakdownLineItem(
-                label = if (isTaxIncluded) "Pre-Tax Base" else "Subtotal",
-                value = currency.format(breakdown.netSubtotal)
-            )
-
-            if (isCanadianMode) {
-                if (breakdown.gstAmount > 0.0) {
-                    BreakdownLineItem("GST (5%)", currency.format(breakdown.gstAmount))
-                }
-                if (breakdown.pstAmount > 0.0) {
-                    BreakdownLineItem("PST / QST", currency.format(breakdown.pstAmount))
-                }
-                if (breakdown.hstAmount > 0.0) {
-                    BreakdownLineItem("HST", currency.format(breakdown.hstAmount))
-                }
-                if (breakdown.totalTaxAmount == 0.0) {
-                    BreakdownLineItem("Tax (${formatPctClean(effectiveTaxRate)}%)", currency.format(0.0))
-                }
-            } else if (usJurisdictions.isNotEmpty() && breakdown.netSubtotal > 0.0) {
-                usJurisdictions.forEach { jur ->
-                    val jurAmt = breakdown.netSubtotal * (jur.ratePct / 100.0)
-                    BreakdownLineItem(
-                        label = "${jur.name} (${formatPctClean(jur.ratePct)}%)",
-                        value = currency.format(jurAmt)
-                    )
-                }
-            } else {
-                BreakdownLineItem(
-                    label = "Sales Tax (${formatPctClean(effectiveTaxRate)}%)",
-                    value = currency.format(breakdown.totalTaxAmount)
-                )
-            }
-
-            if (breakdown.tipAmount > 0.0) {
-                BreakdownLineItem(
-                    label = "Tip",
-                    value = currency.format(breakdown.tipAmount)
+            // Proportional visual bar only when there is an active amount
+            AnimatedVisibility(visible = hasAmount) {
+                TaxBreakdownBar(
+                    baseAmount = breakdown.netSubtotal,
+                    taxAmount = breakdown.totalTaxAmount,
+                    tipAmount = breakdown.tipAmount
                 )
             }
         }
@@ -301,54 +315,118 @@ fun BudgetHeroCard(
 ) {
     val currency = NumberFormat.getCurrencyInstance()
     val formattedSticker = currency.format(maxStickerPrice)
+    val hasBudget = effectiveBudget > 0.0
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "MAX STICKER PRICE",
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 0.8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AnimatedContent(
+                    targetState = formattedSticker,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "HeroMaxSticker"
+                ) { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MetricTile(
+                    label = "Total Budget",
+                    value = currency.format(effectiveBudget),
+                    modifier = Modifier.weight(1f)
+                )
+                val taxLabel = if (isCanadianMode && hstAmount > 0.0) {
+                    "HST (${formatPctClean(effectiveTaxRate)}%)"
+                } else {
+                    "Tax (${formatPctClean(effectiveTaxRate)}%)"
+                }
+                MetricTile(
+                    label = taxLabel,
+                    value = currency.format(taxReserved),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            AnimatedVisibility(visible = hasBudget && isCanadianMode && gstAmount > 0.0 && pstAmount > 0.0) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "GST: ${currency.format(gstAmount)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "PST/QST: ${currency.format(pstAmount)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = hasBudget) {
+                TaxBreakdownBar(
+                    baseAmount = maxStickerPrice,
+                    taxAmount = taxReserved
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
-                text = "Max Sticker Price",
-                style = MaterialTheme.typography.labelLarge,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            AnimatedContent(
-                targetState = formattedSticker,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "HeroMaxSticker"
-            ) { text ->
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            TaxBreakdownBar(
-                baseAmount = maxStickerPrice,
-                taxAmount = taxReserved
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = valueColor
             )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            BreakdownLineItem("Available Budget", currency.format(effectiveBudget))
-            if (isCanadianMode) {
-                if (gstAmount > 0.0) BreakdownLineItem("GST Reserved", currency.format(gstAmount))
-                if (pstAmount > 0.0) BreakdownLineItem("PST / QST Reserved", currency.format(pstAmount))
-                if (hstAmount > 0.0) BreakdownLineItem("HST Reserved", currency.format(hstAmount))
-                if (taxReserved == 0.0) BreakdownLineItem("Tax Reserved", currency.format(0.0))
-            } else {
-                BreakdownLineItem(
-                    "Tax Reserved (${formatPctClean(effectiveTaxRate)}%)",
-                    currency.format(taxReserved)
-                )
-            }
         }
     }
 }
@@ -367,12 +445,12 @@ private fun BreakdownLineItem(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isBold) FontWeight.Bold else FontWeight.SemiBold,
             color = valueColor
         )
@@ -411,26 +489,15 @@ fun CustomTaxResultsView(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
-            TaxBreakdownBar(
-                baseAmount = baseForBar,
-                taxAmount = safeTax
-            )
+            TaxBreakdownBar(baseAmount = baseForBar, taxAmount = safeTax)
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             ResultRow(
                 label = if (isBudgetMode) stringResource(R.string.budget_amount_label) else stringResource(R.string.item_amount),
                 value = safeItem
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    text = stringResource(id = R.string.tax_rate),
-                    fontSize = 18.sp,
-                    textAlign = TextAlign.Left
-                )
-                Text(
-                    text = "${taxRate ?: 0.0}%",
-                    fontSize = 18.sp,
-                    textAlign = TextAlign.Right
-                )
+                Text(text = stringResource(id = R.string.tax_rate), fontSize = 18.sp, textAlign = TextAlign.Left)
+                Text(text = "${taxRate ?: 0.0}%", fontSize = 18.sp, textAlign = TextAlign.Right)
             }
             ResultRow(stringResource(R.string.tax_amount), safeTax)
             ResultRow(
@@ -473,10 +540,7 @@ fun ProvincialResultsView(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
-            TaxBreakdownBar(
-                baseAmount = baseForBar,
-                taxAmount = totalTax
-            )
+            TaxBreakdownBar(baseAmount = baseForBar, taxAmount = totalTax)
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             ResultRow(
                 label = if (isBudgetMode) stringResource(R.string.budget_amount_label) else stringResource(R.string.item_amount),
@@ -499,7 +563,6 @@ fun CardViews() {
     Column(modifier = Modifier.padding(16.dp)) {
         HeroReceiptCard(
             breakdown = TaxCalculator.calculateCompleteBreakdown(100.0, 12.0),
-            regionLabel = "🇨🇦 BC · 12%",
             effectiveTaxRate = 12.0,
             isCanadianMode = true,
             isTaxIncluded = false

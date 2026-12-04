@@ -16,10 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -29,6 +30,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import salestaxcalculator.example.bcsalestax.domain.ComparisonRegion
 import salestaxcalculator.example.bcsalestax.domain.RegionComparisonRow
 import salestaxcalculator.example.bcsalestax.ui.components.QuickAmountRow
@@ -75,62 +78,83 @@ fun CompareScreen(viewModel: CompareViewModel) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Grouped Price & Preset Card
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextField(
-                    value = uiState.amountInput,
-                    label = "Price to Compare",
-                    leadingIcon = "$",
-                    onValueChange = viewModel::onAmountChanged
-                )
-                QuickAmountRow(
-                    presets = listOf(
-                        "$100" to "100",
-                        "$500" to "500",
-                        "$1,000" to "1000",
-                        "$2,500" to "2500"
-                    ),
-                    onSelectValue = viewModel::onAmountChanged
-                )
-            }
-        }
-
-        // 1-Tap Preset Switcher + Edit Regions
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                viewModel.presets.forEach { preset ->
-                    val isSelected = selectedSet == preset.regionIds.toSet()
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { viewModel.applyPreset(preset) },
-                        label = { Text(preset.label) },
-                        shape = RoundedCornerShape(50)
-                    )
-                }
-                AssistChip(
-                    onClick = { showCustomizeSheet = true },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Filled.Tune,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "PURCHASE PRICE",
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 0.8.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    },
-                    label = { Text("Edit (${uiState.rows.size})") },
-                    shape = RoundedCornerShape(50)
-                )
+                        TextField(
+                            value = uiState.amountInput,
+                            label = "Enter amount to compare",
+                            leadingIcon = "$",
+                            onValueChange = viewModel::onAmountChanged
+                        )
+                        QuickAmountRow(
+                            presets = listOf("$100" to "100", "$500" to "500", "$1,000" to "1000", "$2,500" to "2500"),
+                            onSelectValue = viewModel::onAmountChanged
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "COMPARE SET",
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 0.8.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            viewModel.presets.forEach { preset ->
+                                val isSelected = selectedSet == preset.regionIds.toSet()
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { viewModel.applyPreset(preset) },
+                                    label = { Text(preset.label.replace("🌎 ", "").replace("🇨🇦 ", "").replace("🇺🇸 ", "")) },
+                                    shape = RoundedCornerShape(50)
+                                )
+                            }
+                            AssistChip(
+                                onClick = { showCustomizeSheet = true },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Filled.Tune,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text("Edit (${uiState.rows.size})") },
+                                shape = RoundedCornerShape(50)
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        // Crisp Best-Deal Summary Banner
+        // Best-Deal Summary Banner
         val lowest = uiState.lowestRow
         if (lowest != null && uiState.maxSavings > 0.0) {
             item {
@@ -142,19 +166,19 @@ fun CompareScreen(viewModel: CompareViewModel) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Lowest: ${lowest.region.countryFlag} ${lowest.region.name}",
+                                text = "Lowest: ${lowest.region.name}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "Save up to ${currency.format(uiState.maxSavings)} compared to highest",
+                                text = "Save up to ${currency.format(uiState.maxSavings)} vs highest",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -170,8 +194,10 @@ fun CompareScreen(viewModel: CompareViewModel) {
             }
         }
 
-        items(uiState.rows, key = { it.region.id }) { row ->
+        // Clean Ranked Results List
+        itemsIndexed(uiState.rows, key = { _, row -> row.region.id }) { idx, row ->
             ComparisonRowCard(
+                rank = idx + 1,
                 row = row,
                 maxTaxRate = maxTaxRate,
                 currency = currency
@@ -182,6 +208,7 @@ fun CompareScreen(viewModel: CompareViewModel) {
 
 @Composable
 private fun ComparisonRowCard(
+    rank: Int,
     row: RegionComparisonRow,
     maxTaxRate: Double,
     currency: NumberFormat
@@ -203,16 +230,31 @@ private fun ComparisonRowCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "$rank",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (row.isLowest) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "${row.region.countryFlag} ${row.region.name}",
+                            text = row.region.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -224,9 +266,9 @@ private fun ComparisonRowCard(
                     }
                     Text(
                         text = if (row.isLowest) {
-                            "Lowest total · Tax ${currency.format(row.taxAmount)}"
+                            "Lowest · Tax ${currency.format(row.taxAmount)}"
                         } else {
-                            "+${currency.format(row.extraOverLowest)} more · Tax ${currency.format(row.taxAmount)}"
+                            "+${currency.format(row.extraOverLowest)} · Tax ${currency.format(row.taxAmount)}"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -341,7 +383,7 @@ private fun CustomizeCompareRegionsSheet(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${region.countryFlag} ${region.name} (${region.code})",
+                                text = region.name,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )

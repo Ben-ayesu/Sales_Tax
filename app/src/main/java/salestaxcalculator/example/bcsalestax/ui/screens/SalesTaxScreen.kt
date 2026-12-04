@@ -21,20 +21,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -42,7 +43,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.bcsalestax.R
 import kotlinx.coroutines.launch
 import salestaxcalculator.example.bcsalestax.data.provinces
@@ -70,7 +71,7 @@ import salestaxcalculator.example.bcsalestax.ui.components.PriceScannerDialog
 import salestaxcalculator.example.bcsalestax.ui.components.QuickAmountRow
 import salestaxcalculator.example.bcsalestax.ui.components.RegionPickerOption
 import salestaxcalculator.example.bcsalestax.ui.components.RegionPickerSheet
-import salestaxcalculator.example.bcsalestax.ui.components.RegionSelectorCard
+import salestaxcalculator.example.bcsalestax.ui.components.RegionSelectorField
 import salestaxcalculator.example.bcsalestax.ui.components.TextField
 import salestaxcalculator.example.bcsalestax.ui.components.sanitizeDecimalInput
 import java.text.NumberFormat
@@ -90,7 +91,7 @@ fun SalesTaxScreen(
     if (showScannerExternal) {
         PriceScannerDialog(
             effectiveTaxRate = uiState.activeTaxRate,
-            regionLabel = uiState.activeRegionPillText,
+            regionLabel = uiState.activeRegionLabel,
             onSelectPrice = { scanned ->
                 viewModel.applyScannedPrice(scanned)
             },
@@ -153,253 +154,209 @@ fun SalesTaxScreen(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 24.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(bottom = 20.dp)
     ) {
+        // Zone 1: Live Result Card
         HeroReceiptCard(
             breakdown = uiState.breakdown,
-            regionLabel = uiState.activeRegionPillText,
             effectiveTaxRate = uiState.activeTaxRate,
             isCanadianMode = uiState.selectedOption == stringResource(R.string.canada),
             isTaxIncluded = uiState.isTaxIncluded,
             usJurisdictions = if (uiState.selectedOption == stringResource(R.string.usa) && uiState.customUsLocalOverride.isBlank()) {
                 uiState.zipLookupResult?.jurisdictions.orEmpty()
-            } else emptyList(),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            } else emptyList()
         )
 
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        // Zone 2: Unified Calculator Inputs Card (Amount + Tax Rate grouped cohesively)
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            TextField(
-                value = uiState.priceInput,
-                label = if (uiState.isTaxIncluded) {
-                    stringResource(R.string.enter_receipt_total)
-                } else {
-                    stringResource(R.string.enter_item_price)
-                },
-                leadingIcon = "$",
-                onValueChange = viewModel::onPriceChanged
-            )
-            QuickAmountRow(
-                presets = listOf(
-                    "$10" to "10",
-                    "$25" to "25",
-                    "$50" to "50",
-                    "$100" to "100"
-                ),
-                onSelectValue = viewModel::onPriceChanged
-            )
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Section A: Amount
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (uiState.isTaxIncluded) "RECEIPT TOTAL" else "ITEM PRICE",
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 0.8.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextField(
+                        value = uiState.priceInput,
+                        label = if (uiState.isTaxIncluded) "Enter total paid" else "Enter price",
+                        leadingIcon = "$",
+                        onValueChange = viewModel::onPriceChanged
+                    )
+                    QuickAmountRow(
+                        presets = listOf("$10" to "10", "$25" to "25", "$50" to "50", "$100" to "100"),
+                        onSelectValue = viewModel::onPriceChanged
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // Section B: Tax Rate & Region
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "TAX RATE",
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 0.8.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    ChipsRow(
+                        chips = viewModel.radioOptions,
+                        selectedChip = uiState.selectedOption,
+                        onChipSelected = viewModel::onOptionSelected
+                    )
+
+                    when (uiState.selectedOption) {
+                        stringResource(R.string.custom_tax) -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextField(
+                                    value = uiState.taxInput,
+                                    label = "Percentage",
+                                    leadingIcon = "%",
+                                    onValueChange = viewModel::onTaxInputChanged
+                                )
+                                QuickAmountRow(
+                                    presets = listOf("5%" to "5", "7%" to "7", "8.25%" to "8.25", "12%" to "12", "13%" to "13"),
+                                    onSelectValue = viewModel::onTaxInputChanged
+                                )
+                            }
+                        }
+
+                        stringResource(R.string.canada) -> {
+                            val selected = uiState.selectedProvince ?: provinces[1]
+                            RegionSelectorField(
+                                fieldLabel = "Province / Territory",
+                                selectedName = selected.name,
+                                breakdownSubtitle = selected.breakdownLabel,
+                                rateBadge = "${formatRateShort(selected.totalTaxRate)}%",
+                                onClick = { showProvinceSheet = true }
+                            )
+                        }
+
+                        stringResource(R.string.usa) -> {
+                            UsaRegionInputs(
+                                uiState = uiState,
+                                onOpenPicker = { showStateSheet = true },
+                                onZipChanged = viewModel::onUsZipChanged,
+                                onToggleAvgLocal = viewModel::onToggleUseAvgLocalRate,
+                                onCustomLocalChanged = viewModel::onCustomUsLocalOverrideChanged
+                            )
+                        }
+                    }
+                }
+            }
         }
 
-        ChipsRow(
-            chips = viewModel.radioOptions,
-            selectedChip = uiState.selectedOption,
-            onChipSelected = viewModel::onOptionSelected
-        )
-
-        when (uiState.selectedOption) {
-            stringResource(R.string.custom_tax) -> CustomTaxControls(
-                uiState = uiState,
-                onTaxChanged = viewModel::onTaxInputChanged
-            )
-            stringResource(R.string.canada) -> CanadaTaxControls(
-                uiState = uiState,
-                onOpenPicker = { showProvinceSheet = true },
-                onToggleFavorite = viewModel::toggleFavoriteRegion
-            )
-            stringResource(R.string.usa) -> UsaTaxControls(
-                uiState = uiState,
-                onOpenPicker = { showStateSheet = true },
-                onToggleFavorite = viewModel::toggleFavoriteRegion,
-                onZipChanged = viewModel::onUsZipChanged,
-                onToggleAvgLocal = viewModel::onToggleUseAvgLocalRate,
-                onCustomLocalChanged = viewModel::onCustomUsLocalOverrideChanged
-            )
-        }
-
+        // Zone 3: Optional Adjustments & Primary Action
         SmartModifiersSection(
             uiState = uiState,
-            viewModel = viewModel,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            viewModel = viewModel
         )
 
-        CleanAddToCartSection(
+        AddToCartActionBar(
             uiState = uiState,
             viewModel = viewModel,
             snackbarHostState = snackbarHostState,
-            onNavigateToCart = onNavigateToCart,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            onNavigateToCart = onNavigateToCart
         )
     }
 }
 
 @Composable
-private fun CustomTaxControls(
-    uiState: SalesTaxUiState,
-    onTaxChanged: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        TextField(
-            value = uiState.taxInput,
-            label = stringResource(id = R.string.enter_tax_rate),
-            leadingIcon = "%",
-            onValueChange = onTaxChanged
-        )
-        QuickAmountRow(
-            presets = listOf(
-                "5%" to "5",
-                "7%" to "7",
-                "8.25%" to "8.25",
-                "12%" to "12",
-                "13%" to "13"
-            ),
-            onSelectValue = onTaxChanged
-        )
-    }
-}
-
-@Composable
-private fun CanadaTaxControls(
+private fun UsaRegionInputs(
     uiState: SalesTaxUiState,
     onOpenPicker: () -> Unit,
-    onToggleFavorite: (String) -> Unit
-) {
-    val selected = uiState.selectedProvince ?: provinces[1]
-
-    RegionSelectorCard(
-        flagEmoji = "🇨🇦",
-        code = selected.code,
-        title = selected.name,
-        subtitle = selected.breakdownLabel,
-        rateBadge = "${formatRateShort(selected.totalTaxRate)}%",
-        isFavorite = "CA:${selected.name}" in uiState.favoriteRegionIds,
-        onToggleFavorite = { onToggleFavorite("CA:${selected.name}") },
-        onClick = onOpenPicker,
-        modifier = Modifier.padding(horizontal = 16.dp)
-    )
-}
-
-@Composable
-private fun UsaTaxControls(
-    uiState: SalesTaxUiState,
-    onOpenPicker: () -> Unit,
-    onToggleFavorite: (String) -> Unit,
     onZipChanged: (String) -> Unit,
     onToggleAvgLocal: (Boolean) -> Unit,
     onCustomLocalChanged: (String) -> Unit
 ) {
     val selected = uiState.selectedState ?: usStates[4]
-    var showLocalOptions by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        RegionSelectorCard(
-            flagEmoji = "🇺🇸",
-            code = selected.code,
-            title = selected.name,
-            subtitle = if (uiState.zipLookupResult != null && uiState.customUsLocalOverride.isBlank()) {
-                "${uiState.zipLookupResult.locationLabel} · ${uiState.zipLookupResult.source}"
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RegionSelectorField(
+            fieldLabel = "State",
+            selectedName = selected.name,
+            breakdownSubtitle = if (uiState.zipLookupResult != null && uiState.customUsLocalOverride.isBlank()) {
+                "${uiState.zipLookupResult.locationLabel} (${uiState.zipLookupResult.source})"
             } else if (selected.avgLocalRate > 0.0) {
-                "${selected.taxRate}% state · ~${selected.avgCombinedRate}% w/ avg local"
+                "${selected.taxRate}% state · ~${selected.avgCombinedRate}% avg local"
             } else {
                 "${selected.taxRate}% state tax"
             },
             rateBadge = "${formatRateShort(uiState.effectiveUsTaxRate)}%",
-            isFavorite = "US:${selected.name}" in uiState.favoriteRegionIds,
-            onToggleFavorite = { onToggleFavorite("US:${selected.name}") },
             onClick = onOpenPicker
-        )
-
-        // Compact ZIP lookup row
-        OutlinedTextField(
-            value = uiState.usZipInput,
-            onValueChange = onZipChanged,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("ZIP Code (for exact local tax)") },
-            placeholder = { Text("e.g. 90210") },
-            leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
-            trailingIcon = {
-                if (uiState.isZipLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else if (uiState.usZipInput.isNotEmpty()) {
-                    IconButton(onClick = { onZipChanged("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear ZIP")
-                    }
-                }
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp)
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            TextButton(onClick = { showLocalOptions = !showLocalOptions }) {
-                Text(if (showLocalOptions) "Hide local override" else "Custom local tax")
-                Icon(
-                    imageVector = if (showLocalOptions) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        AnimatedVisibility(visible = showLocalOptions) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = uiState.customUsLocalOverride,
-                        onValueChange = { onCustomLocalChanged(sanitizeDecimalInput(it)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Add Custom Local Tax %") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp)
+            OutlinedTextField(
+                value = uiState.usZipInput,
+                onValueChange = onZipChanged,
+                modifier = Modifier.weight(1.2f),
+                label = { Text("ZIP Code") },
+                placeholder = { Text("90210") },
+                leadingIcon = {
+                    Icon(
+                        Icons.Outlined.LocationOn,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
-                    if (selected.avgLocalRate > 0.0 && uiState.customUsLocalOverride.isBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Use ${selected.code} avg local (+${selected.avgLocalRate}%)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Switch(
-                                checked = uiState.useAvgLocalRate,
-                                onCheckedChange = onToggleAvgLocal
-                            )
+                },
+                trailingIcon = {
+                    if (uiState.isZipLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else if (uiState.usZipInput.isNotEmpty()) {
+                        IconButton(onClick = { onZipChanged("") }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Clear ZIP", modifier = Modifier.size(18.dp))
                         }
                     }
-                }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+
+            OutlinedTextField(
+                value = uiState.customUsLocalOverride,
+                onValueChange = { onCustomLocalChanged(sanitizeDecimalInput(it)) },
+                modifier = Modifier.weight(0.8f),
+                label = { Text("+ Local %") },
+                placeholder = { Text("0.0") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+
+        if (selected.avgLocalRate > 0.0 && uiState.zipLookupResult == null && uiState.customUsLocalOverride.isBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Include ${selected.code} avg local tax (+${selected.avgLocalRate}%)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Switch(
+                    checked = uiState.useAvgLocalRate,
+                    onCheckedChange = onToggleAvgLocal
+                )
             }
         }
     }
@@ -408,11 +365,10 @@ private fun UsaTaxControls(
 @Composable
 private fun SmartModifiersSection(
     uiState: SalesTaxUiState,
-    viewModel: SalesTaxViewModel,
-    modifier: Modifier = Modifier
+    viewModel: SalesTaxViewModel
 ) {
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
@@ -464,7 +420,7 @@ private fun SmartModifiersSection(
 
         AnimatedVisibility(visible = uiState.discountEnabled) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
@@ -492,7 +448,7 @@ private fun SmartModifiersSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Tax before discount",
+                            text = "Apply tax before discount",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -507,7 +463,7 @@ private fun SmartModifiersSection(
 
         AnimatedVisibility(visible = uiState.tipEnabled) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
@@ -564,7 +520,7 @@ private fun SmartModifiersSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Tip on post-tax total",
+                            text = "Calculate tip on post-tax total",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -580,12 +536,11 @@ private fun SmartModifiersSection(
 }
 
 @Composable
-private fun CleanAddToCartSection(
+private fun AddToCartActionBar(
     uiState: SalesTaxUiState,
     viewModel: SalesTaxViewModel,
     snackbarHostState: SnackbarHostState,
-    onNavigateToCart: () -> Unit,
-    modifier: Modifier = Modifier
+    onNavigateToCart: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -600,19 +555,19 @@ private fun CleanAddToCartSection(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         AnimatedVisibility(visible = showDetails) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -633,7 +588,7 @@ private fun CleanAddToCartSection(
                         ) {
                             FilledTonalIconButton(
                                 onClick = { viewModel.onDraftQuantityChanged(uiState.draftQuantity - 1) },
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(Icons.Filled.Remove, contentDescription = "Decrease qty")
                             }
@@ -645,7 +600,7 @@ private fun CleanAddToCartSection(
                             )
                             FilledTonalIconButton(
                                 onClick = { viewModel.onDraftQuantityChanged(uiState.draftQuantity + 1) },
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = "Increase qty")
                             }
@@ -671,55 +626,64 @@ private fun CleanAddToCartSection(
             }
         }
 
-        Button(
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                if (viewModel.addCurrentItemToList()) {
-                    keyboardController?.hide()
-                    showDetails = false
-                    coroutineScope.launch {
-                        val res = snackbarHostState.showSnackbar(
-                            message = "Added to Cart",
-                            actionLabel = "View",
-                            duration = SnackbarDuration.Short
-                        )
-                        if (res == SnackbarResult.ActionPerformed) {
-                            onNavigateToCart()
-                        }
-                    }
-                } else {
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar(
-                            message = "Enter an item price above $0 first",
-                            duration = SnackbarDuration.Short
-                        )
-                    }
-                }
-            },
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            val suffix = if (previewLineTotal > 0.0) " · ${currency.format(previewLineTotal)}" else ""
-            Text(
-                text = "${stringResource(R.string.add_to_list)}$suffix",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { showDetails = !showDetails }) {
+            Button(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (viewModel.addCurrentItemToList()) {
+                        keyboardController?.hide()
+                        showDetails = false
+                        coroutineScope.launch {
+                            val res = snackbarHostState.showSnackbar(
+                                message = "Added to Cart",
+                                actionLabel = "View",
+                                duration = SnackbarDuration.Short
+                            )
+                            if (res == SnackbarResult.ActionPerformed) {
+                                onNavigateToCart()
+                            }
+                        }
+                    } else {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = "Enter an item price above $0 first",
+                                duration = SnackbarDuration.Short
+                            )
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                val suffix = if (previewLineTotal > 0.0) " · ${currency.format(previewLineTotal)}" else ""
                 Text(
-                    text = if (showDetails) "Hide item options" else "Add name, quantity, or tax-exempt",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "${stringResource(R.string.add_to_list)}$suffix",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            OutlinedIconButton(
+                onClick = { showDetails = !showDetails },
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (showDetails) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.size(52.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Tune,
+                    contentDescription = "Item Options",
+                    tint = if (showDetails) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

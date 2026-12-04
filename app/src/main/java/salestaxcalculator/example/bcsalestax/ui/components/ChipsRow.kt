@@ -1,5 +1,4 @@
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -13,7 +12,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,13 +24,15 @@ fun ChipsRow(
     val haptic = LocalHapticFeedback.current
 
     SingleChoiceSegmentedButtonRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+        modifier = modifier.fillMaxWidth()
     ) {
         chips.forEachIndexed { index, chip ->
             val isSelected = chip == selectedChip
-            val displayLabel = chip.replace(" Tax", "")
+            val cleanLabel = when {
+                chip.contains("Canada", ignoreCase = true) -> "Canada"
+                chip.contains("USA", ignoreCase = true) -> "USA"
+                else -> "Custom"
+            }
             SegmentedButton(
                 selected = isSelected,
                 onClick = {
@@ -40,11 +40,20 @@ fun ChipsRow(
                     onChipSelected(chip)
                 },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = chips.size),
+                icon = {},
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    activeBorderColor = MaterialTheme.colorScheme.primary,
+                    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant
+                ),
                 label = {
                     Text(
-                        text = displayLabel,
+                        text = cleanLabel,
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -58,11 +67,7 @@ fun ChipsRow(
 @Composable
 fun ChipsRowPreview() {
     ChipsRow(
-        chips = listOf(
-            "🌎 Custom Tax",
-            "🇨🇦 Canada",
-            "🇺🇸 USA"
-        ),
+        chips = listOf("🌎 Custom Tax", "🇨🇦 Canada", "🇺🇸 USA"),
         onChipSelected = {}
     )
 }
