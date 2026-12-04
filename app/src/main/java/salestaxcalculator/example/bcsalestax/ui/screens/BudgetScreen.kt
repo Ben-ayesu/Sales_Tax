@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -94,135 +93,165 @@ fun BudgetScreen(viewModel: BudgetViewModel) {
         )
     }
 
+    val canadaLabel = stringResource(R.string.canada)
+    val usaLabel = stringResource(R.string.usa)
+    val regionSubtitle = when (uiState.selectedOption) {
+        canadaLabel -> {
+            val p = uiState.selectedProvince ?: provinces[1]
+            "${p.name} · ${p.breakdownLabel}"
+        }
+        usaLabel -> {
+            val s = uiState.selectedState ?: usStates[4]
+            "${s.name} · ${formatRateShort(s.taxRate)}% state tax"
+        }
+        else -> "Custom Rate · ${formatRateShort(uiState.activeTaxRate)}%"
+    }
+    val rawBudget = uiState.budgetInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .padding(bottom = 20.dp)
+            .padding(bottom = 24.dp)
     ) {
-        // Zone 1: Live Max Sticker Price Result Card
+        // Zone 1: Stitch Max Shelf Sticker Price & Cashflow Card
         BudgetHeroCard(
+            regionSubtitle = regionSubtitle,
+            rawBudget = rawBudget,
+            cartTotalWithTax = uiState.cartTotalWithTax,
+            deductCartEnabled = uiState.deductCartFromBudget,
             effectiveBudget = uiState.effectiveBudget,
             maxStickerPrice = uiState.activeMaxStickerPrice,
             taxReserved = uiState.activeTaxReserved,
-            effectiveTaxRate = uiState.activeTaxRate,
-            gstAmount = uiState.gstAmount,
-            pstAmount = uiState.pstAmount,
-            hstAmount = uiState.hstAmount,
-            isCanadianMode = uiState.selectedOption == stringResource(R.string.canada)
+            effectiveTaxRate = uiState.activeTaxRate
         )
 
-        // Zone 2: Unified Budget & Tax Inputs Card
+        // Zone 2: Cool Slate Budget Input Well
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "TOTAL OUT-OF-POCKET BUDGET",
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 0.8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextField(
+                    value = uiState.budgetInput,
+                    label = "0.00",
+                    leadingIcon = "$",
+                    onValueChange = viewModel::onBudgetChanged
+                )
+                QuickAmountRow(
+                    presets = listOf("$100" to "100", "$250" to "250", "$500" to "500", "$1,000" to "1000"),
+                    onSelectValue = viewModel::onBudgetChanged
+                )
+            }
+        }
+
+        // Zone 3: Sleek Deduct Current Cart Card
+        if (uiState.cartTotalWithTax > 0.0) {
+            val currency = NumberFormat.getCurrencyInstance()
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Deduct Current Cart (${currency.format(uiState.cartTotalWithTax)})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Subtract active cart items from your limit",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = uiState.deductCartFromBudget,
+                        onCheckedChange = viewModel::onToggleDeductCart
+                    )
+                }
+            }
+        }
+
+        // Zone 4: Stitch Pill Region Switcher + Selector
+        Surface(
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "YOUR BUDGET",
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 0.8.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    TextField(
-                        value = uiState.budgetInput,
-                        label = "Enter total budget",
-                        leadingIcon = "$",
-                        onValueChange = viewModel::onBudgetChanged
-                    )
-                    QuickAmountRow(
-                        presets = listOf("$25" to "25", "$50" to "50", "$100" to "100", "$250" to "250"),
-                        onSelectValue = viewModel::onBudgetChanged
-                    )
-                }
+                Text(
+                    text = "TAX REGION",
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 0.8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ChipsRow(
+                    chips = viewModel.radioOptions,
+                    selectedChip = uiState.selectedOption,
+                    onChipSelected = viewModel::onOptionSelected
+                )
 
-                if (uiState.cartTotalWithTax > 0.0) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    val currency = NumberFormat.getCurrencyInstance()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Deduct Current Cart (${currency.format(uiState.cartTotalWithTax)})",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
+                when (uiState.selectedOption) {
+                    stringResource(R.string.custom_tax) -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextField(
+                                value = uiState.taxInput,
+                                label = "Tax percentage",
+                                leadingIcon = "%",
+                                onValueChange = viewModel::onTaxInputChanged
                             )
-                            Text(
-                                text = "Calculate with remaining budget",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            QuickAmountRow(
+                                presets = listOf("5%" to "5", "7%" to "7", "12%" to "12", "13%" to "13"),
+                                onSelectValue = viewModel::onTaxInputChanged
                             )
                         }
-                        Switch(
-                            checked = uiState.deductCartFromBudget,
-                            onCheckedChange = viewModel::onToggleDeductCart
+                    }
+
+                    canadaLabel -> {
+                        val selected = uiState.selectedProvince ?: provinces[1]
+                        RegionSelectorField(
+                            fieldLabel = "Province / Territory",
+                            selectedName = selected.name,
+                            breakdownSubtitle = selected.breakdownLabel,
+                            rateBadge = "${formatRateShort(selected.totalTaxRate)}%",
+                            onClick = { showProvinceSheet = true }
                         )
                     }
-                }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "TAX RATE",
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 0.8.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    ChipsRow(
-                        chips = viewModel.radioOptions,
-                        selectedChip = uiState.selectedOption,
-                        onChipSelected = viewModel::onOptionSelected
-                    )
-
-                    when (uiState.selectedOption) {
-                        stringResource(R.string.custom_tax) -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextField(
-                                    value = uiState.taxInput,
-                                    label = "Percentage",
-                                    leadingIcon = "%",
-                                    onValueChange = viewModel::onTaxInputChanged
-                                )
-                                QuickAmountRow(
-                                    presets = listOf("5%" to "5", "7%" to "7", "12%" to "12", "13%" to "13"),
-                                    onSelectValue = viewModel::onTaxInputChanged
-                                )
-                            }
-                        }
-
-                        stringResource(R.string.canada) -> {
-                            val selected = uiState.selectedProvince ?: provinces[1]
-                            RegionSelectorField(
-                                fieldLabel = "Province / Territory",
-                                selectedName = selected.name,
-                                breakdownSubtitle = selected.breakdownLabel,
-                                rateBadge = "${formatRateShort(selected.totalTaxRate)}%",
-                                onClick = { showProvinceSheet = true }
-                            )
-                        }
-
-                        stringResource(R.string.usa) -> {
-                            val selected = uiState.selectedState ?: usStates[4]
-                            RegionSelectorField(
-                                fieldLabel = "State",
-                                selectedName = selected.name,
-                                breakdownSubtitle = "${selected.taxRate}% state tax",
-                                rateBadge = "${formatRateShort(selected.taxRate)}%",
-                                onClick = { showStateSheet = true }
-                            )
-                        }
+                    usaLabel -> {
+                        val selected = uiState.selectedState ?: usStates[4]
+                        RegionSelectorField(
+                            fieldLabel = "State",
+                            selectedName = selected.name,
+                            breakdownSubtitle = "${selected.taxRate}% state tax",
+                            rateBadge = "${formatRateShort(selected.taxRate)}%",
+                            onClick = { showStateSheet = true }
+                        )
                     }
                 }
             }

@@ -52,6 +52,7 @@ data class SalesTaxUiState(
     // Favorites & persisted cart
     val favoriteRegionIds: Set<String> = emptySet(),
     val itemList: List<Item> = emptyList(),
+    val darkModeOverride: Boolean? = null,
     // Calculated outputs
     val taxAmount: Double = 0.0,
     val totalAmount: Double = 0.0,
@@ -176,7 +177,8 @@ class SalesTaxViewModel(
                             zipLookupResult = cachedZip,
                             customUsLocalOverride = persisted.customUsLocalOverride,
                             favoriteRegionIds = persisted.favoriteRegionIds,
-                            itemList = persisted.cartItems
+                            itemList = persisted.cartItems,
+                            darkModeOverride = persisted.darkModeOverride
                         )
                     )
                 }
@@ -390,6 +392,35 @@ class SalesTaxViewModel(
         }
         persistAsync { it.copy(cartItems = updatedList) }
         return true
+    }
+
+    fun toggleDarkMode(currentlyDark: Boolean) {
+        val next = !currentlyDark
+        _uiState.update { it.copy(darkModeOverride = next) }
+        persistAsync { it.copy(darkModeOverride = next) }
+    }
+
+    fun quickAddCartItem(name: String, preTaxPrice: Double): Boolean {
+        if (preTaxPrice <= 0.0) return false
+        val state = _uiState.value
+        val nextId = (state.itemList.maxOfOrNull { it.id } ?: 0) + 1
+        val newItem = Item(
+            id = nextId,
+            preTaxPrice = preTaxPrice,
+            taxRate = state.activeTaxRate,
+            name = name.trim(),
+            quantity = 1,
+            isTaxExempt = false,
+            regionLabel = state.activeRegionLabel
+        )
+        val updatedList = state.itemList + newItem
+        _uiState.update { it.copy(itemList = updatedList) }
+        persistAsync { it.copy(cartItems = updatedList) }
+        return true
+    }
+
+    fun addScannedPriceToCart(price: Double): Boolean {
+        return quickAddCartItem("Scanned Item", price)
     }
 
     fun updateCartItemQuantity(itemId: Int, delta: Int) {

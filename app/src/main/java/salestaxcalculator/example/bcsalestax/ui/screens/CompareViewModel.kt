@@ -24,9 +24,23 @@ data class ComparePreset(
     val regionIds: List<String>
 )
 
+data class MatchupSummary(
+    val regionA: ComparisonRegion,
+    val regionB: ComparisonRegion,
+    val totalA: Double,
+    val totalB: Double,
+    val savingsAmount: Double,
+    val cheaperRegionName: String?,
+    val pricierRegionName: String?
+)
+
 data class CompareUiState(
     val amountInput: String = "100",
+    val selectedFilter: String = "All",
     val selectedRegionIds: List<String> = emptyList(),
+    val regionAId: String = "CA:British Columbia",
+    val regionBId: String = "CA:Alberta",
+    val matchup: MatchupSummary? = null,
     val rows: List<RegionComparisonRow> = emptyList()
 ) {
     val lowestRow: RegionComparisonRow?
@@ -41,41 +55,7 @@ class CompareViewModel(
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Unconfined
 ) : ViewModel() {
 
-    val presets: List<ComparePreset> = listOf(
-        ComparePreset(
-            id = "cross_border",
-            label = "🌎 Popular",
-            regionIds = listOf(
-                "CA:British Columbia",
-                "CA:Alberta",
-                "CA:Ontario",
-                "US:Washington",
-                "US:Oregon"
-            )
-        ),
-        ComparePreset(
-            id = "canada",
-            label = "🇨🇦 Canada",
-            regionIds = listOf(
-                "CA:Alberta",
-                "CA:British Columbia",
-                "CA:Ontario",
-                "CA:Nova Scotia",
-                "CA:Quebec"
-            )
-        ),
-        ComparePreset(
-            id = "usa",
-            label = "🇺🇸 USA",
-            regionIds = listOf(
-                "US:Oregon",
-                "US:New York",
-                "US:Texas",
-                "US:Washington",
-                "US:California"
-            )
-        )
-    )
+    val filterTabs = listOf("All", "Canada", "US States")
 
     val allAvailableRegions: List<ComparisonRegion> = buildList {
         provinces.forEach { p ->
@@ -92,7 +72,9 @@ class CompareViewModel(
         }
         usStates.forEach { s ->
             val sub = if (s.avgLocalRate > 0.0) {
-                "${s.taxRate}% state (~${s.avgCombinedRate}% w/ avg local)"
+                "${s.taxRate}% state + ${s.avgLocalRate}% avg local"
+            } else if (s.taxRate == 0.0) {
+                "No sales tax"
             } else {
                 "${s.taxRate}% state tax"
             }
@@ -116,7 +98,13 @@ class CompareViewModel(
         viewModelScope.launch(mainDispatcher) {
             preferencesStore.dataFlow.collect { persisted ->
                 _uiState.update { current ->
-                    recalculate(current.copy(selectedRegionIds = persisted.comparedRegionIds))
+                    recalculate(
+                        current.copy(
+                            selectedRegionIds = persisted.comparedRegionIds,
+                            regionAId = persisted.compareRegionAId,
+                            regionBId = persisted.compareRegionBId
+                        )
+                    )
                 }
             }
         }
@@ -126,10 +114,21 @@ class CompareViewModel(
         _uiState.update { recalculate(it.copy(amountInput = value)) }
     }
 
-    fun applyPreset(preset: ComparePreset) {
-        _uiState.update { recalculate(it.copy(selectedRegionIds = preset.regionIds)) }
+    fun onFilterSelected(filter: String) {
+        _uiState.update { recalculate(it.copy(selectedFilter = filter)) }
+    }
+
+    fun onRegionASelected(regionId: String) {
+        _uiState.update { recalculate(it.copy(regionAId = regionId)) }
         viewModelScope.launch(mainDispatcher) {
-            preferencesStore.updateData { it.copy(comparedRegionIds = preset.regionIds) }
+            preferencesStore.updateData { it.copy(compareRegionAId = regionId) }
+        }
+    }
+
+    fun onRegionBSelected(regionId: String) {
+        _uiState.update { recalculate(it.copy(regionBId = regionId)) }
+        viewModelScope.launch(mainDispatcher) {
+            preferencesStore.updateData { it.copy(compareRegionBId = regionId) }
         }
     }
 
@@ -148,10 +147,42 @@ class CompareViewModel(
 
     private fun recalculate(state: CompareUiState): CompareUiState {
         val amount = state.amountInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-        val chosen = state.selectedRegionIds.mapNotNull { id ->
-            allAvailableRegions.firstOrNull { it.id == id }
+
+        val regionA = allAvailableRegions.firstOrNull { it.id == state.regionAId } ?: allAvailableRegions.first()
+        val regionB = allAvailableRegions.firstOrNull { it.id == state.regionBId } ?: allAvailableRegions[1]
+        val totalA = amount + TaxCalculator.calculateTotalTax(amount, regionA.taxRate)
+        val totalB = amount + TaxCalculator.calculateTotalTax(amount, regionB.taxRate)
+        val diff = kotlin.math.abs(totalA - totalB)
+        val matchup = MatchupSummary(
+            regionA = regionA,
+            regionB = regionB,
+            totalA = totalA,
+            totalB = totalB,
+            savingsAmount = diff,
+            cheaperRegionName = when {
+                diff < 0.005 -> null
+                totalA < totalB -> regionA.name
+                else -> regionB.name
+            },
+            pricierRegionName = when {
+                diff < 0.005 -> null
+                totalA < totalB -> regionB.name
+                else -> regionA.name
+            }
+        )
+
+        val chosen = when (state.selectedFilter) {
+            "Canada" -> allAvailableRegions.filter { it.id.startsWith("CA:") }
+            "US States" -> allAvailableRegions.filter { it.id.startsWith("US:") }.take(15)
+            else -> state.selectedRegionIds.mapNotNull { id ->
+                allAvailableRegions.firstOrNull { it.id == id }
+            }.ifEmpty { allAvailableRegions.take(6) }
         }
-        return state.copy(rows = TaxCalculator.compareRegions(amount, chosen))
+
+        return state.copy(
+            matchup = matchup,
+            rows = TaxCalculator.compareRegions(amount, chosen)
+        )
     }
 
     companion object {

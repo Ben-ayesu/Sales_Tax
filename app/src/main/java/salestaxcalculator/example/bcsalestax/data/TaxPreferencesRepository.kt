@@ -41,7 +41,10 @@ data class PersistedUserData(
         "US:Oregon"
     ),
     val cartItems: List<Item> = emptyList(),
-    val cachedZipResults: Map<String, ZipTaxLookupResult> = emptyMap()
+    val cachedZipResults: Map<String, ZipTaxLookupResult> = emptyMap(),
+    val darkModeOverride: Boolean? = null,
+    val compareRegionAId: String = "CA:British Columbia",
+    val compareRegionBId: String = "CA:Alberta"
 )
 
 interface UserPreferencesStore {

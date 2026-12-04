@@ -147,4 +147,38 @@ class ViewmodelLogic {
         assertTrue(rows.first().isLowest)
         assertEquals(1000.0, rows.first().totalAmount, 0.001)
     }
+
+    @Test
+    fun `compareViewModel calculates side-by-side matchup and filters`() {
+        compareViewModel.onAmountChanged("100")
+        compareViewModel.onRegionASelected("CA:British Columbia")
+        compareViewModel.onRegionBSelected("CA:Alberta")
+
+        val matchup = compareViewModel.uiState.value.matchup
+        assertTrue(matchup != null)
+        assertEquals(112.0, matchup!!.totalA, 0.001)
+        assertEquals(105.0, matchup.totalB, 0.001)
+        assertEquals(7.0, matchup.savingsAmount, 0.001)
+        assertEquals("Alberta", matchup.cheaperRegionName)
+
+        compareViewModel.onFilterSelected("Canada")
+        assertEquals(13, compareViewModel.uiState.value.rows.size)
+    }
+
+    @Test
+    fun `quickAddCartItem scannedAdd and dark mode toggle update state`() {
+        val bc = provinces.first { it.name == "British Columbia" }
+        salesViewModel.onProvinceSelected(bc)
+
+        assertTrue(salesViewModel.quickAddCartItem("Coffee", 5.0))
+        assertTrue(salesViewModel.addScannedPriceToCart(20.0))
+        assertEquals(2, salesViewModel.uiState.value.totalCartItemCount)
+        assertEquals("Coffee", salesViewModel.uiState.value.itemList[0].name)
+        assertEquals("Scanned Item", salesViewModel.uiState.value.itemList[1].name)
+
+        salesViewModel.toggleDarkMode(currentlyDark = false)
+        assertEquals(true, salesViewModel.uiState.value.darkModeOverride)
+        salesViewModel.toggleDarkMode(currentlyDark = true)
+        assertEquals(false, salesViewModel.uiState.value.darkModeOverride)
+    }
 }

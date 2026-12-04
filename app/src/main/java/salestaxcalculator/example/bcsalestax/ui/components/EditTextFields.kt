@@ -1,25 +1,27 @@
 package salestaxcalculator.example.bcsalestax.ui.components
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -33,19 +35,17 @@ fun TextField(
     leadingIcon: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    imeAction: ImeAction = ImeAction.Done,
-    onCameraClick: (() -> Unit)? = null
+    imeAction: ImeAction = ImeAction.Done
 ) {
     if (value != null) {
         OutlinedTextField(
             value = value,
             onValueChange = { raw ->
-                val filtered = sanitizeDecimalInput(raw)
-                onValueChange(filtered)
+                onValueChange(sanitizeDecimalInput(raw))
             },
             modifier = modifier.fillMaxWidth(),
-            label = { Text(text = label) },
-            textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            placeholder = { Text(text = label, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)) },
+            textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Decimal,
                 imeAction = imeAction
@@ -55,33 +55,28 @@ fun TextField(
             leadingIcon = {
                 Text(
                     text = leadingIcon,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (value.isNotEmpty()) {
-                        IconButton(onClick = { onValueChange("") }) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Clear"
-                            )
-                        }
-                    }
-                    if (onCameraClick != null) {
-                        IconButton(onClick = onCameraClick) {
-                            Icon(
-                                imageVector = Icons.Outlined.CameraAlt,
-                                contentDescription = "Scan Price Tag",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                if (value.isNotEmpty()) {
+                    IconButton(onClick = { onValueChange("") }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Clear"
+                        )
                     }
                 }
             },
-            shape = RoundedCornerShape(16.dp)
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+            ),
+            shape = RoundedCornerShape(12.dp)
         )
     }
 }
@@ -93,23 +88,30 @@ fun QuickAmountRow(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         presets.forEach { (displayLabel, rawValue) ->
-            AssistChip(
-                onClick = { onSelectValue(rawValue) },
-                label = {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onSelectValue(rawValue) }
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(vertical = 9.dp)
+                ) {
                     Text(
                         text = displayLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
-                },
-                shape = RoundedCornerShape(50)
-            )
+                }
+            }
         }
     }
 }

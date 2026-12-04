@@ -1,9 +1,9 @@
 package salestaxcalculator.example.bcsalestax.ui.screens
 
+import PillSegmentedSwitcher
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,20 +16,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,12 +49,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import salestaxcalculator.example.bcsalestax.domain.ComparisonRegion
 import salestaxcalculator.example.bcsalestax.domain.RegionComparisonRow
 import salestaxcalculator.example.bcsalestax.ui.components.QuickAmountRow
+import salestaxcalculator.example.bcsalestax.ui.components.RegionPickerOption
+import salestaxcalculator.example.bcsalestax.ui.components.RegionPickerSheet
 import salestaxcalculator.example.bcsalestax.ui.components.TextField
 import java.text.NumberFormat
 
@@ -62,6 +66,7 @@ import java.text.NumberFormat
 fun CompareScreen(viewModel: CompareViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     var showCustomizeSheet by rememberSaveable { mutableStateOf(false) }
+    var pickingMatchupSlot by rememberSaveable { mutableStateOf<String?>(null) } // "A" or "B"
     val currency = NumberFormat.getCurrencyInstance()
     val maxTaxRate = (uiState.rows.maxOfOrNull { it.region.taxRate } ?: 15.0).coerceAtLeast(1.0)
     val selectedSet = uiState.selectedRegionIds.toSet()
@@ -75,132 +80,279 @@ fun CompareScreen(viewModel: CompareViewModel) {
         )
     }
 
+    if (pickingMatchupSlot != null) {
+        val options = remember(viewModel.allAvailableRegions) {
+            viewModel.allAvailableRegions.map { r ->
+                RegionPickerOption(
+                    key = r.id,
+                    code = r.code,
+                    title = r.name,
+                    subtitle = r.subtitle,
+                    rateBadge = "${formatCleanPct(r.taxRate)}%",
+                    value = r.id
+                )
+            }
+        }
+        val slot = pickingMatchupSlot
+        RegionPickerSheet(
+            sheetTitle = if (slot == "A") "Select Region A" else "Select Region B",
+            options = options,
+            selectedKey = if (slot == "A") uiState.regionAId else uiState.regionBId,
+            favoriteKeys = emptySet(),
+            onSelect = { id ->
+                if (slot == "A") viewModel.onRegionASelected(id) else viewModel.onRegionBSelected(id)
+            },
+            onToggleFavorite = {},
+            onDismiss = { pickingMatchupSlot = null }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Grouped Price & Preset Card
+        // Zone 1: Cool Slate Compare Shelf Price Well
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "PURCHASE PRICE",
-                            style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 0.8.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        TextField(
-                            value = uiState.amountInput,
-                            label = "Enter amount to compare",
-                            leadingIcon = "$",
-                            onValueChange = viewModel::onAmountChanged
-                        )
-                        QuickAmountRow(
-                            presets = listOf("$100" to "100", "$500" to "500", "$1,000" to "1000", "$2,500" to "2500"),
-                            onSelectValue = viewModel::onAmountChanged
-                        )
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "COMPARE SET",
-                            style = MaterialTheme.typography.labelSmall,
-                            letterSpacing = 0.8.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            viewModel.presets.forEach { preset ->
-                                val isSelected = selectedSet == preset.regionIds.toSet()
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { viewModel.applyPreset(preset) },
-                                    label = { Text(preset.label.replace("🌎 ", "").replace("🇨🇦 ", "").replace("🇺🇸 ", "")) },
-                                    shape = RoundedCornerShape(50)
-                                )
-                            }
-                            AssistChip(
-                                onClick = { showCustomizeSheet = true },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Filled.Tune,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                label = { Text("Edit (${uiState.rows.size})") },
-                                shape = RoundedCornerShape(50)
-                            )
-                        }
-                    }
+                    Text(
+                        text = "COMPARE SHELF PRICE",
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 0.8.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextField(
+                        value = uiState.amountInput,
+                        label = "100.00",
+                        leadingIcon = "$",
+                        onValueChange = viewModel::onAmountChanged
+                    )
+                    QuickAmountRow(
+                        presets = listOf("$100" to "100", "$500" to "500", "$1,000" to "1000", "$2,500" to "2500"),
+                        onSelectValue = viewModel::onAmountChanged
+                    )
                 }
             }
         }
 
-        // Best-Deal Summary Banner
-        val lowest = uiState.lowestRow
-        if (lowest != null && uiState.maxSavings > 0.0) {
+        // Zone 2: Stitch Side-by-Side Region Matchup Card
+        val matchup = uiState.matchup
+        if (matchup != null) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    modifier = Modifier.fillMaxWidth()
+                SideBySideMatchupCard(
+                    matchup = matchup,
+                    baseAmount = uiState.amountInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0,
+                    currency = currency,
+                    onPickRegionA = { pickingMatchupSlot = "A" },
+                    onPickRegionB = { pickingMatchupSlot = "B" }
+                )
+            }
+        }
+
+        // Zone 3: Stitch Pill Filter Bar (All | Canada | US States) + Optional Customize Button
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillSegmentedSwitcher(
+                    options = viewModel.filterTabs,
+                    selectedOption = uiState.selectedFilter,
+                    onSelect = viewModel::onFilterSelected
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Lowest: ${lowest.region.name}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "Save up to ${currency.format(uiState.maxSavings)} vs highest",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                            )
-                        }
-                        Text(
-                            text = currency.format(lowest.totalAmount),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                    Text(
+                        text = "RANKED LOWEST TO HIGHEST (${uiState.rows.size})",
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 0.8.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (uiState.selectedFilter == "All") {
+                        AssistChip(
+                            onClick = { showCustomizeSheet = true },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Tune,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("Edit Regions") },
+                            shape = CircleShape
                         )
                     }
                 }
             }
         }
 
-        // Clean Ranked Results List
+        // Zone 4: Numbered Ranked Cards
         itemsIndexed(uiState.rows, key = { _, row -> row.region.id }) { idx, row ->
             ComparisonRowCard(
                 rank = idx + 1,
                 row = row,
                 maxTaxRate = maxTaxRate,
                 currency = currency
+            )
+        }
+
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+    }
+}
+
+@Composable
+private fun SideBySideMatchupCard(
+    matchup: MatchupSummary,
+    baseAmount: Double,
+    currency: NumberFormat,
+    onPickRegionA: () -> Unit,
+    onPickRegionB: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Side-by-Side Matchup",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                if (matchup.savingsAmount >= 0.01) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = "Save ${currency.format(matchup.savingsAmount)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MatchupSlotCard(
+                    slotLabel = "REGION A",
+                    region = matchup.regionA,
+                    total = matchup.totalA,
+                    isCheaper = matchup.cheaperRegionName == matchup.regionA.name,
+                    currency = currency,
+                    onClick = onPickRegionA,
+                    modifier = Modifier.weight(1f)
+                )
+                MatchupSlotCard(
+                    slotLabel = "REGION B",
+                    region = matchup.regionB,
+                    total = matchup.totalB,
+                    isCheaper = matchup.cheaperRegionName == matchup.regionB.name,
+                    currency = currency,
+                    onClick = onPickRegionB,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            val summaryText = if (matchup.cheaperRegionName != null && matchup.pricierRegionName != null) {
+                "${matchup.cheaperRegionName} is ${currency.format(matchup.savingsAmount)} cheaper than ${matchup.pricierRegionName} on a ${currency.format(baseAmount)} purchase."
+            } else {
+                "${matchup.regionA.name} and ${matchup.regionB.name} have the exact same total (${currency.format(matchup.totalA)})."
+            }
+            Text(
+                text = summaryText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MatchupSlotCard(
+    slotLabel: String,
+    region: ComparisonRegion,
+    total: Double,
+    isCheaper: Boolean,
+    currency: NumberFormat,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(
+            width = if (isCheaper) 1.5.dp else 1.dp,
+            color = if (isCheaper) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = slotLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Icon(
+                    imageVector = Icons.Filled.UnfoldMore,
+                    contentDescription = "Change $slotLabel",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Text(
+                text = region.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${formatCleanPct(region.taxRate)}% tax",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = currency.format(total),
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace),
+                fontWeight = FontWeight.ExtraBold,
+                color = if (isCheaper) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
         }
     }
@@ -235,7 +387,7 @@ private fun ComparisonRowCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -243,12 +395,12 @@ private fun ComparisonRowCard(
                             text = "$rank",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (row.isLowest) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (row.isLowest) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
 
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -256,31 +408,37 @@ private fun ComparisonRowCard(
                         Text(
                             text = row.region.name,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "${formatCleanPct(row.region.taxRate)}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     Text(
-                        text = if (row.isLowest) {
-                            "Lowest · Tax ${currency.format(row.taxAmount)}"
-                        } else {
-                            "+${currency.format(row.extraOverLowest)} · Tax ${currency.format(row.taxAmount)}"
-                        },
+                        text = row.region.subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Text(
-                    text = currency.format(row.totalAmount),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = currency.format(row.totalAmount),
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace),
+                        fontWeight = FontWeight.Bold,
+                        color = if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "+${currency.format(row.taxAmount)} tax",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             Box(
@@ -295,9 +453,8 @@ private fun ComparisonRowCard(
                         modifier = Modifier
                             .fillMaxWidth(barFraction)
                             .height(5.dp)
-                            .background(
-                                if (row.isLowest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
-                            )
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(MaterialTheme.colorScheme.primary)
                     )
                 }
             }
@@ -381,6 +538,7 @@ private fun CustomizeCompareRegionsSheet(
                             checked = checked,
                             onCheckedChange = { onToggle(region.id) }
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = region.name,
