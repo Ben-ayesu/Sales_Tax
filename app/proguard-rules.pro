@@ -1,21 +1,43 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Add project specific ProGuard / R8 rules here.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve line numbers for Play Console crash reports while hiding source file names
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Required attributes for Kotlinx Serialization & Navigation Compose type-safe routes
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Companion and generated $serializer on all @Serializable classes
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+-if @kotlinx.serialization.Serializable class **
+-keepclassmembers class <1> {
+    static <1>$Companion Companion;
+}
+
+-if @kotlinx.serialization.Serializable class ** {
+    static **$* *;
+}
+-keepclassmembers class <2>$<3> {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+-keep,includedescriptorclasses class salestaxcalculator.example.bcsalestax.**$$serializer { *; }
+-keepclassmembers class salestaxcalculator.example.bcsalestax.** {
+    *** Companion;
+}
+-keepclasseswithmembers class salestaxcalculator.example.bcsalestax.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Keep type-safe Navigation Compose route objects/classes
+-keep @kotlinx.serialization.Serializable class salestaxcalculator.example.bcsalestax.ui.navigation.** { *; }
+
+# Keep Glance AppWidget receiver & widget entrypoints
+-keep class salestaxcalculator.example.bcsalestax.widget.** { *; }

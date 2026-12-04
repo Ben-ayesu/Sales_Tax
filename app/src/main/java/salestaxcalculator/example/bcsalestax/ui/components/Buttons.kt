@@ -1,7 +1,9 @@
 package salestaxcalculator.example.bcsalestax.ui.components
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -14,13 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.bcsalestax.R
 import kotlinx.coroutines.launch
-import salestaxcalculator.example.bcsalestax.data.Item
 import salestaxcalculator.example.bcsalestax.ui.screens.SalesTaxViewModel
 
 @Composable
@@ -31,6 +34,7 @@ fun AddtoListButton(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
+    val haptic = LocalHapticFeedback.current
 
     Button(
         modifier = Modifier
@@ -38,13 +42,8 @@ fun AddtoListButton(
             .padding(horizontal = 16.dp)
             .clip(CircleShape),
         onClick = {
-            if (isValid) {
-                val newItem = Item(
-                    id = viewModel.itemIndex,
-                    priceIncludingTax = viewModel.priceInput.value.toDouble(),
-                    tax = viewModel.taxInput.value.toDouble()
-                )
-                viewModel.addItem(newItem)
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (isValid && viewModel.addCurrentItemToList()) {
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
                         withDismissAction = true,
@@ -57,7 +56,7 @@ fun AddtoListButton(
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar(
                         withDismissAction = true,
-                        message = "Invalid Input. Please enter a valid price and tax",
+                        message = "Enter a valid price and tax rate or region first",
                         duration = SnackbarDuration.Short
                     )
                 }
@@ -65,6 +64,7 @@ fun AddtoListButton(
         }
     ) {
         Icon(Icons.Filled.Add, contentDescription = "Add Item")
+        Spacer(modifier = Modifier.width(6.dp))
         Text(stringResource(R.string.add_to_list))
     }
 }
