@@ -72,12 +72,12 @@ import salestaxcalculator.example.bcsalestax.domain.PriceTagParser
 import java.text.NumberFormat
 import java.util.concurrent.Executors
 
-private val ScannerBg = Color(0xFF051425)
-private val ScannerSurface = Color(0xFF0D1C2E)
-private val ScannerMint = Color(0xFF68DBA9)
-private val ScannerOnMint = Color(0xFF003825)
-private val ScannerText = Color(0xFFD5E3FC)
-private val ScannerSubtext = Color(0xFF94A8BF)
+private val ScannerBg = Color(0xFF0C0E12)
+private val ScannerSurface = Color(0xFF151921)
+private val ScannerMint = Color(0xFF60A5FA)
+private val ScannerOnMint = Color(0xFF091326)
+private val ScannerText = Color(0xFFF3F5F8)
+private val ScannerSubtext = Color(0xFF98A2B3)
 
 @Composable
 fun PriceScannerDialog(
