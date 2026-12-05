@@ -95,97 +95,99 @@ class MainActivity : ComponentActivity() {
                     else -> "Sales Tax"
                 }
 
-                if (showScanner) {
-                    PriceScannerDialog(
-                        effectiveTaxRate = salesUiState.activeTaxRate,
-                        regionLabel = salesUiState.activeRegionLabel,
-                        onSelectPrice = { scanned ->
-                            salesTaxViewModel.applyScannedPrice(scanned)
-                            navController.navigate(SalesRoute) {
-                                popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+                    Scaffold(
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
+                        modifier = Modifier.fillMaxSize(),
+                        topBar = {
+                            TopAppBar(
+                                title = topTitle,
+                                isDarkTheme = isDarkTheme,
+                                onToggleTheme = { salesTaxViewModel.toggleDarkMode(isDarkTheme) },
+                                onOpenScanner = { showScanner = true }
+                            )
                         },
-                        onAddToCart = { scanned ->
-                            if (salesTaxViewModel.addScannedPriceToCart(scanned)) {
-                                val formatted = NumberFormat.getCurrencyInstance().format(scanned)
-                                coroutineScope.launch {
-                                    val res = snackbarHostState.showSnackbar(
-                                        message = "Added scanned item ($formatted) to Cart",
-                                        actionLabel = "View",
-                                        duration = SnackbarDuration.Short
-                                    )
-                                    if (res == SnackbarResult.ActionPerformed) {
+                        bottomBar = {
+                            AppBottomNavigation(
+                                navController = navController,
+                                cartItemCount = salesUiState.totalCartItemCount
+                            )
+                        }
+                    ) { innerPadding ->
+                        NavHost(
+                            navController = navController,
+                            startDestination = SalesRoute,
+                            modifier = Modifier.padding(innerPadding),
+                            enterTransition = { fadeIn(animationSpec = tween(200)) },
+                            exitTransition = { fadeOut(animationSpec = tween(160)) }
+                        ) {
+                            composable<SalesRoute> {
+                                SalesTaxScreen(
+                                    viewModel = salesTaxViewModel,
+                                    snackbarHostState = snackbarHostState,
+                                    onNavigateToCart = {
                                         navController.navigate(CartRoute) {
                                             popUpTo(navController.graph.startDestinationId) { saveState = true }
                                             launchSingleTop = true
                                             restoreState = true
                                         }
                                     }
-                                }
+                                )
                             }
-                        },
-                        onDismiss = { showScanner = false }
-                    )
-                }
-
-                Scaffold(
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
-                    modifier = Modifier.fillMaxSize(),
-                    topBar = {
-                        TopAppBar(
-                            title = topTitle,
-                            isDarkTheme = isDarkTheme,
-                            onToggleTheme = { salesTaxViewModel.toggleDarkMode(isDarkTheme) },
-                            onOpenScanner = { showScanner = true }
-                        )
-                    },
-                    bottomBar = {
-                        AppBottomNavigation(
-                            navController = navController,
-                            cartItemCount = salesUiState.totalCartItemCount
-                        )
+                            composable<CartRoute> {
+                                CartScreen(
+                                    viewModel = salesTaxViewModel,
+                                    onNavigateToCalculate = {
+                                        navController.navigate(SalesRoute) {
+                                            popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                )
+                            }
+                            composable<BudgetRoute> {
+                                BudgetScreen(viewModel = budgetViewModel)
+                            }
+                            composable<CompareRoute> {
+                                CompareScreen(viewModel = compareViewModel)
+                            }
+                        }
                     }
-                ) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = SalesRoute,
-                        modifier = Modifier.padding(innerPadding),
-                        enterTransition = { fadeIn(animationSpec = tween(200)) },
-                        exitTransition = { fadeOut(animationSpec = tween(160)) }
-                    ) {
-                        composable<SalesRoute> {
-                            SalesTaxScreen(
-                                viewModel = salesTaxViewModel,
-                                snackbarHostState = snackbarHostState,
-                                onNavigateToCart = {
-                                    navController.navigate(CartRoute) {
-                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
+
+                    if (showScanner) {
+                        PriceScannerDialog(
+                            effectiveTaxRate = salesUiState.activeTaxRate,
+                            regionLabel = salesUiState.activeRegionLabel,
+                            onSelectPrice = { scanned ->
+                                salesTaxViewModel.applyScannedPrice(scanned)
+                                navController.navigate(SalesRoute) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            onAddToCart = { scanned ->
+                                if (salesTaxViewModel.addScannedPriceToCart(scanned)) {
+                                    val formatted = NumberFormat.getCurrencyInstance().format(scanned)
+                                    coroutineScope.launch {
+                                        val res = snackbarHostState.showSnackbar(
+                                            message = "Added scanned item ($formatted) to Cart",
+                                            actionLabel = "View",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (res == SnackbarResult.ActionPerformed) {
+                                            navController.navigate(CartRoute) {
+                                                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
                                     }
                                 }
-                            )
-                        }
-                        composable<CartRoute> {
-                            CartScreen(
-                                viewModel = salesTaxViewModel,
-                                onNavigateToCalculate = {
-                                    navController.navigate(SalesRoute) {
-                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            )
-                        }
-                        composable<BudgetRoute> {
-                            BudgetScreen(viewModel = budgetViewModel)
-                        }
-                        composable<CompareRoute> {
-                            CompareScreen(viewModel = compareViewModel)
-                        }
+                            },
+                            onDismiss = { showScanner = false }
+                        )
                     }
                 }
             }
